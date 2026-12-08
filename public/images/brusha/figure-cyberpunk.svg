@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="721" viewBox="0 0 640 721">
+<defs>
+ <filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" seed="17" result="noise"/>
+  <feComponentTransfer in="noise" result="grain"><feFuncA type="linear" slope=".17"/></feComponentTransfer>
+  <feComposite in="grain" in2="SourceGraphic" operator="in" result="texture"/>
+  <feBlend in="SourceGraphic" in2="texture" mode="soft-light"/>
+ </filter>
+</defs>
+<g filter="url(#paper)">
+ <defs>
+  <linearGradient id="satin-body" x2=".84" y2=".92"><stop stop-color="#9b9c94"/><stop offset=".32" stop-color="#e9e7dc"/><stop offset=".58" stop-color="#ced0c5"/><stop offset="1" stop-color="#a7a9a1"/></linearGradient>
+  <linearGradient id="satin-sleeve" x2=".82" y2=".9"><stop stop-color="#a3a69e"/><stop offset=".42" stop-color="#dfdfd4"/><stop offset=".72" stop-color="#c5c7bb"/><stop offset="1" stop-color="#aeb0a6"/></linearGradient>
+  <linearGradient id="washed-cargo" x2=".65" y2="1"><stop stop-color="#b0b8b0"/><stop offset=".45" stop-color="#a0aaa4"/><stop offset="1" stop-color="#737e7c"/></linearGradient>
+  <clipPath id="outfit-wrist"><path d="M293 322q62-14 97-14 14 1 38 19 15 12 17 32 1 17-8 28-9 7-13-3l-10-17-40-18-81 22z"/></clipPath>
+ </defs>
+ <!-- Back foot, trousers and seated silhouette -->
+ <path fill="#e7ae86" d="M453 572l43-22 44 76-47 27z"/>
+ <path fill="#c9c7b9" d="M468 645q23 6 33-11l24-16q15-6 28 8l36 34q36 10 45 29 12 25-17 28-68 9-143-15l-26-14z"/>
+ <path fill="#deded0" d="M469 641q17 7 31-6l25-16q15-6 28 8l37 35q35 7 44 28-51 23-166-13z"/>
+ <path d="M518 645q15-8 38-9m-28 19q15-9 38-9m-26 20q16-9 37-10" fill="none" stroke="#5e635d" stroke-width="4" stroke-linecap="round"/>
+ <path fill="#848c8b" d="M180 440q94-78 178-111 44-12 87 29 33 39 67 102l65 105q8 11-5 20l-108 37q-19 7-28-8L315 500 191 579 97 574z"/>
+ <path fill="#535d5f" d="M453 575q61-33 113-19 26 9-1 25l-101 45-17-17z"/>
+ <path fill="#929c99" d="M442 375q35 31 71 87l61 103q-21-15-52-7l-51-108z"/>
+ <path fill="#778280" stroke="#a6ada6" stroke-width="3" d="M479 460l45-11 38 59-44 23-15-8z"/>
+ <path fill="#aeb5ad" d="M479 459l46-11 16 23-50 14z"/>
+ <path fill="#505a5c" d="M507 470a3.7 3.7 0 1 0 7 0 3.7 3.7 0 1 0-7 0"/>
+ <g id="far-trainer-detail">
+  <path d="M474 663q18 2 36-13l21-13 10 10-26 27-34 1z" fill="#a6aba4"/>
+  <path d="M565 675q11-9 23-10l24 12q15 6 20 14-34 8-59 2z" fill="#444948"/>
+  <path d="M488 700q13 2 27 5l14 6q52 9 90 1 10-2 16-9l2 7q-5 8-20 9-61 8-124-13z" fill="#494d49"/>
+  <path d="m533 705 24 7m33 2 26-3" stroke="#c2a655" stroke-width="5" stroke-linecap="round"/>
+ </g>
+ <!-- Torso and asymmetrical cut -->
+ <path fill="url(#satin-body)" d="M196 205q-77 9-110 66L20 431Q-10 489 8 531l33 46 102-45 189-164 103 9q37-25 16-64-29-63-73-81-47-17-94-15z"/>
+ <path fill="#d9d8ce" d="M64 399l36-88q28-59 76-77-15 22-20 55l7 64q-48 2-99 46z"/>
+ <path fill="#a7a89f" d="M98 425q24-18 47-30 31-13 38-9l137-37-36 66-173 84-80 27q20-56 67-101z"/>
+ <path fill="#bfc2b8" d="M308 226q-17 47-43 76l52-14 39-52z"/>
+ <path fill="#b3b2a9" d="M126 299q20 51 49 84l18-9-30-57z"/>
+ <path fill="#f3bb95" d="M214 173q42 21 72 2l-8 64q12 7 3 16-13 14-40 5-27-8-40-26 12-8 18-31z"/>
+ <path fill="#ecab83" d="M260 190l32-17-13 45q-18-6-29-18z"/>
+ <g id="plain-silver-shirt" fill="none" stroke-linecap="round">
+  <path d="M188 220q20 35 51 44 25 7 46-7 8-7 5-19" stroke="#989d94" stroke-width="5" opacity=".85"/>
+  <path d="M193 222q17 29 45 37 26 8 44-6" stroke="#ebe9df" stroke-width="3"/>
+  <path d="M109 275q32-30 56-42m35 49q33 14 66 1m-139 77q-21 33-33 69" stroke="#f2f0e6" stroke-width="3.3" opacity=".61"/>
+  <path d="M214 294q15 19 25 34m46-49q-10 21-12 43" stroke="#898e85" stroke-width="2.7" opacity=".42"/>
+ </g>
+ <!-- Right cheek is supported by the left hand -->
+ <path fill="#d79877" d="M197 139q2-64 47-92 47-25 84 8 25 19 34 58l2 28q10 19-10 34-33 33-92 41-30 4-48-26z"/>
+ <path fill="#f5c6a2" d="M194 131q2-57 47-84 46-26 85 7 25 22 32 59 0 7 6 14 7 12-8 20l-4 15q-18 28-75 44-26 8-49-3-34-18-34-72z"/>
+ <path fill="#edaa88" opacity=".72" d="M279 143q14-16 29-9 8 6 3 14-9 12-24 11-11-2-8-16z"/>
+ <path fill="#242329" d="M302 102q7-3 11 7t-2 13q-6 3-11-7t2-13zm34-9q5-3 9 5t-1 10q-5 3-8-5t0-10z"/>
+ <path d="M311 135q10 2 22-8" stroke="#ad5d57" stroke-width="3" stroke-linecap="round" fill="none"/>
+ <!-- Undercut and paper-cut side sweep -->
+ <path fill="#925f43" d="M161 154q-12-59 27-93 21-17 67-26l9 62-31 74-21 38q-26 8-50-15z"/>
+ <path d="M168 128l38-30m-37 44 30-23m-27 35 23-18m-18 32 12-9" stroke="#bb8763" opacity=".65" stroke-width="3" stroke-linecap="round"/>
+ <path fill="#3a271f" d="M129 152q-17-22-12-46 6-28 43-50l-33 3q27-28 65-33l-20-8q42-15 65-8l-10-9q47 0 62 15 41-2 61 27l-16-6q19 17 24 40-28-37-70-28-20 40-61 65-21 14-31 50l-21-9-11 18-5-28-20 16 7-28z"/>
+ <path fill="#56392c" d="M137 110q25-60 108-71 36-5 51 8-49-6-88 29-32 27-53 43z"/>
+ <path fill="#80533b" d="M142 102q39-58 113-66 27-4 37 8-42-5-67 8-48 18-83 50z"/>
+ <path fill="#624333" d="M189 51q50-31 104-26 21 4 34 16-29-14-77-5z"/>
+ <path fill="#f5c29e" d="M230 142q-20-4-26 13-6 19 12 28 15 7 24-8l7-17z"/>
+ <path d="M214 167q4-15 17-7" stroke="#cb896d" stroke-width="3" fill="none" stroke-linecap="round"/>
+ <circle cx="222" cy="178" r="3.5" fill="#b6d8ae"/>
+ <!-- Translucent smart glasses, drawn to the three-quarter view -->
+ <g id="smart-glasses">
+  <defs>
+   <linearGradient id="crystal-rim" x1="0" y1="0" x2=".18" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#faf7ed"/><stop offset=".55" stop-color="#c5d0cd"/><stop offset="1" stop-color="#879c9d"/>
+   </linearGradient>
+   <linearGradient id="crystal-lens" x2=".22" y2="1">
+    <stop stop-color="#efff62" stop-opacity=".68"/><stop offset=".62" stop-color="#cbff12" stop-opacity=".50"/><stop offset="1" stop-color="#a4db16" stop-opacity=".46"/>
+   </linearGradient>
+  </defs>
+  <!-- Clear temple with the graphite electronics visible inside -->
+  <path d="M226 148 281 111q5-4 9-1l4 5-61 36q-6 3-7-3z" fill="#b9cccb" fill-opacity=".85" stroke="#59676d" stroke-width="1.4"/>
+  <path d="m234 146 47-30 5-2" fill="none" stroke="#3a4650" stroke-width="3" stroke-linecap="round"/>
+  <path d="m232 146 48-32" fill="none" stroke="#f7f4e9" stroke-width="1.4" stroke-linecap="round" opacity=".83"/>
+  <!-- The bridge and far lens are foreshortened toward the nose -->
+  <path d="M326 101q4-8 12-8" fill="none" stroke="#6c7778" stroke-width="5.6" stroke-linecap="round"/>
+  <path d="M326 99q5-7 12-8" fill="none" stroke="#f3eee2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M338 87q7-5 14-3 4 1 6 8 2 9-3 15-5 5-11 3-5-2-8-10-3-9 2-13z" fill="url(#crystal-lens)" stroke="#637073" stroke-width="4.2"/>
+  <path d="M338 87q7-5 14-3 4 1 6 8 2 9-3 15-5 5-11 3-5-2-8-10-3-9 2-13z" fill="none" stroke="url(#crystal-rim)" stroke-width="2.4"/>
+  <path d="M337 90q6-7 16-5" fill="none" stroke="#3c464d" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Near lens and subtle glass reflections -->
+  <path d="M284 108q10-12 26-17 13-4 19 5 8 11 3 22-5 12-17 16-11 4-19-2-9-6-13-15-2-5 1-9z" fill="url(#crystal-lens)" stroke="#647477" stroke-width="5"/>
+  <path d="M284 108q10-12 26-17 13-4 19 5 8 11 3 22-5 12-17 16-11 4-19-2-9-6-13-15-2-5 1-9z" fill="none" stroke="url(#crystal-rim)" stroke-width="3.4"/>
+  <path d="M286 108q13-13 29-16 8-1 12 3" fill="none" stroke="#303941" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M298 103q9-6 17-7m-18 29q4 5 9 5" fill="none" stroke="#fffcf2" stroke-width="1.65" stroke-linecap="round" opacity=".84"/>
+  <circle cx="285.5" cy="111.5" r="4.7" fill="#333e47" stroke="#d5dedb" stroke-width="1.3"/>
+  <circle cx="285.5" cy="111.5" r="1.9" fill="#121821"/>
+  <circle cx="286.25" cy="110.8" r=".85" fill="#96c3da"/>
+ </g>
+ <!-- Human left arm, with the palm resting gently beneath the jaw -->
+ <g id="human-arm-at-chin">
+  <path fill="#c3c3b9" d="M335 218q27-13 45 1 36 19 64 59l-29 22-31 8-46-23z"/>
+  <path fill="#edb28d" d="M364 253q-8-9-14-25l-13-24q-15-7-16-17-1-7 5-11l20-15 7-8q2-3 5-1 4 3 2 9l-7 13q-3 6-1 15l8 14 34 35q12 13 10 23-3 12-15 11-13-3-25-19z"/>
+  <path fill="#f5c6a2" d="M367 243l-15-32-11-13q-13-7-15-13-1-4 4-8l16-12 10-11q4-3 4 2 0 7-7 15-6 7-4 14l7 16 15 16q11 10 24 27 5 8 4 15-2 7-9 6-13-2-23-22z"/>
+  <path fill="none" stroke="#cc8c70" stroke-opacity=".8" stroke-width="2.5" stroke-linecap="round" d="M332 182q5-2 9-7m-6 18q5 4 11 4"/>
+ </g>
+ <!-- Forearm across the knee -->
+ <path fill="#f3bd95" d="M293 322q62-14 97-14 14 1 38 19 15 12 17 32 1 17-8 28-9 7-13-3l-10-17-40-18-81 22z"/>
+ <path d="M422 347q13 10 15 27m-23-19q11 12 13 26" fill="none" stroke="#d99170" stroke-width="2.3" stroke-linecap="round"/>
+ <path fill="url(#satin-sleeve)" d="M122 283q24-27 57-8 15 15 24 43 10 25 34 16l61-16-8 54-75 47q-53 25-90 4-32-19-48-64z"/>
+ <path d="M279 331l-6 43m-153 4q23 28 55 31" fill="none" stroke="#8b8d85" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+ <g id="outfit-watch" clip-path="url(#outfit-wrist)">
+  <path d="m400 305 11 3-17 50-12-4z" fill="#3a403e"/>
+  <path d="M390 322q7-6 15-2l6 8-7 12-9 1-10-9z" fill="#6c7675" stroke="#d3d5cb" stroke-width="2"/>
+  <ellipse cx="398" cy="330" rx="6.2" ry="5.1" fill="#d7ae53" transform="rotate(28 398 330)"/>
+  <path d="m398 326-1 5 4 1" fill="none" stroke="#4d4535" stroke-width="1.35" stroke-linecap="round"/>
+ </g>
+ <path d="M289 326q-6 18-9 43m-146 23q25 24 54 29" fill="none" stroke="#ededdf" stroke-width="2.8" stroke-linecap="round" opacity=".62"/>
+ <!-- Front cargo leg, fixed to the original stone contact and crop -->
+ <path fill="url(#washed-cargo)" d="M44 559q39-83 119-125l172-71q40-20 67-18 25 2 35 35l33 125q6 21-19 29-55 21-137 75-24 16-58 17l-141-3q-56 0-71-64z"/>
+ <path fill="#7b8785" d="M42 563q35-68 102-109l-38 55q-21 37-26 69 32 39 122 33 53-13 88-47l-29 49q-5 11-22 11l-128-1q-54-1-69-60z"/>
+ <path fill="#556162" d="M255 619q41-54 121-87 73-31 93-14 8 9-19 19-77 29-145 78-27 13-50 4z"/>
+ <path d="M72 559q22-52 69-81m107 123 41-82q12-32 15-46" fill="none" stroke="#dbe1d7" stroke-opacity=".38" stroke-width="3" stroke-linecap="round"/>
+ <path fill="#808b88" stroke="#c0c7be" stroke-width="3" d="M139 474l68-22 14 50-10 29-54 17-23-15z"/>
+ <path fill="#b4bcb3" d="M140 472l67-22 9 22-18 14-58 15z"/>
+ <path d="M149 508l3 22 14 8 38-13" stroke="#ebeee2" stroke-width="2" stroke-dasharray="3 4" opacity=".75" fill="none"/>
+ <circle cx="180" cy="485" r="4" fill="#ded8bb"/>
+ <g id="cargo-seams" fill="none" stroke-linecap="round">
+  <path d="M168 430q96-36 171-69 38-18 61-13m-96 214q54-48 105-67m-60-56q49-11 80-1" stroke="#e1e4d8" stroke-width="3" opacity=".5"/>
+  <path d="M343 465q31-13 63-13l10 22q-36 4-62 17z" fill="#808d87" stroke="#c4cdc1" stroke-width="2.8"/>
+  <path d="M377 462l8 16m-201 29 4 15" stroke="#6b7773" stroke-width="3"/>
+ </g>
+ <path fill="#f0b891" d="M335 570l60-33 17 75-58 19z"/>
+ <path fill="#f9c6a2" d="M344 591l56-28 11 45-54 22z"/>
+ <path fill="#d8d6ca" d="M336 610q17 6 38-8l23-9q16-7 32 11l34 32q35 9 33 36 0 25-32 27-79 2-147-31l-2-22z"/>
+ <path fill="#edebdf" d="M337 609q12 7 30-3l28-12q19-9 35 10l31 31q31 11 33 34-66 17-178-27z"/>
+ <path d="M379 619q17-10 36-12m-25 24q16-11 36-13m-23 25q13-10 35-13" fill="none" stroke="#626660" stroke-width="4" stroke-linecap="round"/>
+ <g id="near-trainer-detail">
+  <path d="M323 642l28 4 30-22 13 6-24 34q-26 1-47-9z" fill="#9daba6" stroke="#c4c9be" stroke-width="2"/>
+  <path d="M382 651q15-11 27-9l20 9-24 16-27-3z" fill="#646e6e"/>
+  <path d="m388 653 19-7m-12 12 19-8" stroke="#f1eee1" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M437 657q10-11 24-13 28 7 32 25-26 14-53 9z" fill="#454b49"/>
+  <path d="M320 653q34 19 70 26 26 5 45 3 28 2 52-12-2 10-11 15-46 17-109-2-30-9-48-20z" fill="#f4f0df"/>
+  <path d="M321 665q41 22 81 25l32 1q31 0 52-12-8 15-25 18-76 8-139-27z" fill="#555b52"/>
+  <path d="M345 678l20 7m20 4 22 3m42 1 21-5" stroke="#d1af57" stroke-width="5.8" stroke-linecap="round"/>
+  <path d="M346 619q-9-18-2-20 7-1 13 15" fill="none" stroke="#caa051" stroke-width="3.5" stroke-linecap="round"/>
+ </g>
+ <path d="M320 653q88 39 166 26m-8 3q89 25 147 14" fill="none" stroke="#b4afa0" stroke-opacity=".65" stroke-width="2.3" stroke-linecap="round"/>
+</g>
+</svg>

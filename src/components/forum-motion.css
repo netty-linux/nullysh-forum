@@ -1,0 +1,12 @@
+/* User preference only affects the signed-in forum, never the landing page. */
+html[data-forum-reduced-motion] {
+  scroll-behavior: auto !important;
+}
+
+html[data-forum-reduced-motion] :where(.organic-shell, .organic-shell *, .organic-shell *::before, .organic-shell *::after) {
+  scroll-behavior: auto !important;
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  transition-delay: 0ms !important;
+}

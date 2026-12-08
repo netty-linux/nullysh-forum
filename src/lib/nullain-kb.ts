@@ -13,10 +13,10 @@ export type NullainMsg = {
 const WELCOME = `Oi! Eu sou a **Nullain**, assistente da Nullysh Forum ✨
 
 Posso te ajudar com:
-• o que é o fórum e para que serve  
-• quem é o dono (**Netty**)  
-• como usar feed, trilhas, mentorias, materiais…  
-• plano VIP, verificação e painel admin  
+• o que é o fórum e para que serve
+• quem é o dono (**Netty**)
+• como usar o feed, o bate-papo e os perfis
+• verificação e painel admin
 
 Pergunte o que quiser — ou toque em um atalho abaixo.`;
 
@@ -27,7 +27,7 @@ export const NULLAIN_QUICK_PROMPTS = [
   "Quem é o Netty?",
   "Como usar o fórum?",
   "O que tem no Plano VIP?",
-  "Como funciona o drop de materiais?",
+  "Como mandar uma mensagem direta?",
 ] as const;
 
 type Intent = {
@@ -49,17 +49,14 @@ const INTENTS: Intent[] = [
       "para que",
       "pra que",
     ],
-    answer: `A **Nullysh Forum** é a comunidade VIP da Nullysh: um espaço colaborativo para criadores, founders e quem vive de digital.
+    answer: `A **Nullysh Forum** é a comunidade da Nullysh: um espaço colaborativo para criadores, founders e quem vive de digital.
 
 **Propósito**
 Conectar pessoas, compartilhar conhecimento e acelerar resultados com:
-• feed social e discussões  
-• trilhas de aprendizado  
-• match de mentorias  
-• eventos, assuntos, vídeos e materiais  
-• bate-papo e DMs  
+• feed social e discussões
+• bate-papo e DMs
 
-É um hub de networking + conteúdo prático, com área free e benefícios extras no **Plano VIP**.`,
+Também dá pra salvar publicações e acompanhar outros perfis.`,
   },
   {
     keys: [
@@ -78,7 +75,7 @@ Conectar pessoas, compartilhar conhecimento e acelerar resultados com:
 
 Ele é o fundador / admin da comunidade: cuida da visão do produto, da operação e da curadoria do que rola no fórum. Contas admin (como a dele) podem gerenciar **verificações** no Painel ADM e têm acesso VIP completo.
 
-Se quiser falar com a comunidade em geral, use o **Bate-papo** ou o **match de mentorias**. Para dúvidas de produto, pode me perguntar 😊`,
+Se quiser falar com a comunidade em geral, use o **Bate-papo**. Para dúvidas de produto, pode me perguntar 😊`,
   },
   {
     keys: [
@@ -95,9 +92,7 @@ Se quiser falar com a comunidade em geral, use o **Bate-papo** ou o **match de m
     ],
     answer: `A Nullysh Forum nasceu como o **espaço oficial de comunidade da Nullysh**.
 
-No MVP atual a base de membros seed e o calendário de conteúdo estão ancorados em **2026** (lançamento / operação do protótipo). A ideia é crescer como rede social + hub de aprendizado para o ecossistema Nullysh.
-
-O que importa no dia a dia: o fórum está **vivo** — com feed, materiais em drop, mentorias e eventos para você usar agora.`,
+O fórum começou como um protótipo em **2026**. Hoje, o foco está no feed, no bate-papo e nos perfis da comunidade.`,
   },
   {
     keys: [
@@ -115,16 +110,10 @@ O que importa no dia a dia: o fórum está **vivo** — com feed, materiais em d
     ],
     answer: `**Como usar a Nullysh Forum**
 
-1. **Feed** — publique e curta posts da comunidade  
-2. **Trilhas** — siga trilhas e marque passos concluídos  
-3. **Mentorias** — complete interesses/objetivos no perfil e veja matches; use **Conversar** para abrir DM  
-4. **Eventos** — confira a agenda e faça RSVP  
-5. **Assuntos** — entre em salas temáticas (algumas VIP)  
-6. **Vídeos & Materiais** — consuma conteúdo; VIP libera o catálogo premium  
-7. **Bate-papo** — salas públicas + **Diretas** (DM)  
-8. **Perfil** — banner, avatar, bio, links, mentoria e verificação  
-
-Dica: quanto mais completo o **perfil**, melhor o match de mentorias.`,
+1. **Feed** — publique e interaja com posts da comunidade.
+2. **Bate-papo** — participe das salas de chat ou envie mensagens diretas.
+3. **Perfil** — personalize sua página e acompanhe outros membros.
+4. **Salvos** — encontre as publicações que guardou.`,
   },
   {
     keys: [
@@ -137,53 +126,7 @@ Dica: quanto mais completo o **perfil**, melhor o match de mentorias.`,
       "47",
       "premium",
     ],
-    answer: `O **Plano VIP** (no protótipo: **R$ 47/mês**, pagamento simulado) libera:
-
-• vídeos e materiais exclusivos  
-• assuntos e salas de chat VIP  
-• mais links no perfil (free: 1 · VIP: 6)  
-• drops de materiais **a cada 6 horas** (free: a cada **24 horas**)  
-• acesso completo à rede e networking premium  
-
-Ative em **Pricing / Assinar VIP** no menu. No MVP o VIP é ativado localmente (sem gateway real ainda).`,
-  },
-  {
-    keys: [
-      "material",
-      "materiais",
-      "drop",
-      "download",
-      "template",
-      "checklist",
-      "pdf",
-    ],
-    answer: `Na página **Materiais** você encontra PDFs, templates, checklists, cursos e links curados.
-
-**Drop de materiais**
-• **Free:** um material novo a cada **24 horas**  
-• **VIP:** drops a cada **6 horas**  
-
-O cronômetro no topo da página mostra o tempo até o próximo drop do seu plano. Itens com selo **VIP** pedem assinatura para baixar.`,
-  },
-  {
-    keys: [
-      "mentoria",
-      "mentorias",
-      "match",
-      "mentor",
-      "mentorado",
-      "conversar",
-      "dm",
-      "direct",
-    ],
-    answer: `O **Match de mentorias** conecta mentores e mentorados por **interesses** e **objetivos**.
-
-1. No **Perfil**, marque se busca ou oferece mentoria e preencha tags  
-2. Em **Mentorias**, veja conexões sugeridas com score  
-3. Clique em **Conversar** → abre a **DM** com aquela pessoa no Bate-papo  
-4. **Ver perfil** mostra o perfil público estilo Instagram  
-
-Quanto mais rico o perfil, melhores os matches.`,
+    answer: `Contas que já têm **VIP** mantêm os recursos reservados, como alguns espaços do bate-papo, mais links no perfil e emojis personalizados. Não há opção de assinar pelo fórum nesta versão.`,
   },
   {
     keys: [
@@ -194,13 +137,15 @@ Quanto mais rico o perfil, melhores os matches.`,
       "mensagens",
       "canal",
       "sala",
+      "direta",
+      "dm",
     ],
     answer: `O **Bate-papo** tem:
 
-• **Salas** da comunidade (\`#lobby\`, \`#ajuda\`, salas VIP…)  
-• **Diretas (DM)** — conversas 1:1 (ex.: vindas do match de mentorias via **Conversar**)  
+• **Salas** da comunidade (\`#lobby\`, \`#ajuda\`, salas VIP…)
+• **Diretas (DM)** — conversas entre dois membros
 
-Salas VIP exigem Plano VIP. DMs funcionam entre membros logados no protótipo local.`,
+Salas reservadas continuam exigindo acesso VIP.`,
   },
   {
     keys: [
@@ -211,10 +156,10 @@ Salas VIP exigem Plano VIP. DMs funcionam entre membros logados no protótipo lo
       "painel",
       "adm",
     ],
-    answer: `**Verificação**  
+    answer: `**Verificação**
 Peça o selo azul em **Perfil → Obter perfil verificado** (ou em Verificação). Admins revisam no **Painel ADM** para reduzir perfis fake.
 
-**Painel ADM**  
+**Painel ADM**
 Só contas com role admin (ex.: Netty) veem a aba e aprovam/rejeitam solicitações.`,
   },
   {
@@ -229,37 +174,13 @@ Só contas com role admin (ex.: Netty) veem a aba e aprovam/rejeitam solicitaç�
     ],
     answer: `No **Perfil** você edita:
 
-• nome, e-mail, bio e senha  
-• **avatar** e **banner** (com crop)  
-• interesses, objetivos e flags de mentoria  
-• **links** na bio (1 free / 6 VIP)  
-• exclusão de conta (exceto admin seed)  
+• nome, e-mail, bio e senha
+• **avatar** e **banner** (com crop)
+• interesses e objetivos
+• **links** na bio (1 free / 6 VIP)
+• exclusão de conta (exceto admin seed)
 
 O perfil público fica em \`/app/u/[id]\` — estilo cartão Instagram, com selo se verificado.`,
-  },
-  {
-    keys: ["trilha", "trilhas", "aprender", "curso", "progresso"],
-    answer: `**Trilhas** são caminhos de aprendizado com passos que você marca como feitos.
-
-Abra **Trilhas** na sidebar, escolha uma trilha e avance no seu ritmo. Seu progresso fica salvo no protótipo (local no navegador).`,
-  },
-  {
-    keys: ["evento", "eventos", "live", "rsvp", "agenda"],
-    answer: `Em **Eventos** você vê a agenda da comunidade (lives, workshops, etc.).
-
-Pode filtrar e fazer **RSVP** nos que quiser participar. É ótimo para networking em tempo real com o ecossistema Nullysh.`,
-  },
-  {
-    keys: ["assunto", "assuntos", "comunidade", "comunidades", "slug"],
-    answer: `**Assuntos** são grupos temáticos (Geral, IAs, Negócios, Design…).
-
-Algumas são **VIP-only**. Entre pela sidebar **Assuntos**, explore posts da sala e participe das discussões do tema.`,
-  },
-  {
-    keys: ["video", "vídeo", "videos", "vídeos", "aula"],
-    answer: `Em **Vídeos** ficam tutoriais e aulas da metodologia Nullysh.
-
-Filtre por categoria. Conteúdos com cadeado / VIP pedem o **Plano VIP** para liberar.`,
   },
   {
     keys: ["oi", "olá", "ola", "hey", "hello", "bom dia", "boa tarde", "boa noite"],
@@ -273,11 +194,11 @@ Filtre por categoria. Conteúdos com cadeado / VIP pedem o **Plano VIP** para li
 
 const FALLBACK = `Ainda estou aprendendo sobre isso, mas posso te guiar no essencial da **Nullysh Forum**:
 
-• **Propósito** — comunidade VIP de conteúdo, mentoria e networking  
-• **Dono** — **Netty**  
-• **Como usar** — sidebar: Feed, Trilhas, Mentorias, Eventos, Assuntos, Vídeos, Materiais, Bate-papo, Perfil  
+• **Propósito** — comunidade para publicar e conversar
+• **Dono** — **Netty**
+• **Como usar** — sidebar: Feed, Bate-papo, Perfil e Salvos
 
-Tente perguntar de outro jeito, ou use um atalho rápido. Exemplos:  
+Tente perguntar de outro jeito, ou use um atalho rápido. Exemplos:
 “Quem é o Netty?”, “Como usar o fórum?”, “O que tem no VIP?”`;
 
 function normalize(s: string) {

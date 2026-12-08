@@ -233,6 +233,7 @@ export type PostMusic = {
 };
 
 export interface Post {
+  quotedComment?: import("./comment-quote").CommentQuote | null;
   id: string;
   authorId: string;
   authorName: string;

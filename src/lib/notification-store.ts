@@ -56,9 +56,9 @@ interface NotificationState {
   /** Uma notificação realtime (INSERT) */
   upsertRemote: (n: AppNotification, opts?: { toast?: boolean }) => void;
   markRead: (id: string) => void;
-  markAllRead: (userId: string) => void;
+  markAllRead: (userId: string, ids: readonly string[]) => Promise<void>;
   /** Remove todas as notificações do usuário (esvazia a lista). */
-  clearForUser: (userId: string) => void;
+  clearForUser: (userId: string, ids: readonly string[]) => Promise<void>;
   clearLive: () => void;
   unreadCount: (userId: string) => number;
   forUser: (userId: string) => AppNotification[];
@@ -177,7 +177,8 @@ export const useNotificationStore = create<NotificationState>()(
           );
           for (const r of remote) {
             if (byId.has(r.id)) {
-              byId.set(r.id, { ...byId.get(r.id)!, ...r });
+              const previous = byId.get(r.id)!;
+              byId.set(r.id, { ...previous, ...r, read: previous.read || r.read });
               continue;
             }
             const dk = r.dedupeKey
@@ -212,7 +213,7 @@ export const useNotificationStore = create<NotificationState>()(
           const exists = s.items.some((x) => x.id === n.id);
           if (exists) {
             return {
-              items: s.items.map((x) => (x.id === n.id ? n : x)),
+              items: s.items.map((x) => (x.id === n.id ? { ...n, read: x.read || n.read } : x)),
             };
           }
           if (n.dedupeKey) {
@@ -235,58 +236,52 @@ export const useNotificationStore = create<NotificationState>()(
       },
 
       markRead: (id) => {
-        set((s) => ({
-          items: s.items.map((n) =>
-            n.id === id ? { ...n, read: true } : n
-          ),
-          live: s.live?.id === id ? null : s.live,
+        const current = get().items.find((item) => item.id === id);
+        if (!current || current.read) return;
+        set((state) => ({
+          items: state.items.map((item) => item.id === id ? { ...item, read: true } : item),
+          live: state.live?.id === id ? null : state.live,
         }));
-        // sync remoto (ids uuid do Supabase, não ntf_ local)
         if (!id.startsWith("ntf")) {
-          void (async () => {
-            try {
-              const { getSupabaseBrowser } = await import(
-                "@/lib/supabase/client"
-              );
-              const sb = getSupabaseBrowser();
-              if (sb) {
-                await sb
-                  .from("notifications")
-                  .update({ read: true })
-                  .eq("id", id);
-              }
-            } catch {
-              /* ignore */
-            }
-          })();
+          void import("@/lib/supabase/posts-service")
+            .then(({ markRemoteNotificationsRead }) => markRemoteNotificationsRead(current.userId, [id]))
+            .catch(() => {
+              // Keep the alert reachable if the remote acknowledgement fails.
+              set((state) => ({
+                items: state.items.map((item) => item.id === id && item.userId === current.userId ? { ...item, read: false } : item),
+              }));
+            });
         }
       },
 
-      markAllRead: (userId) => {
-        set((s) => ({
-          items: s.items.map((n) =>
-            n.userId === userId ? { ...n, read: true } : n
-          ),
-          live:
-            s.live && s.live.userId === userId ? null : s.live,
+      markAllRead: async (userId, ids) => {
+        const selected = new Set(ids);
+        const remote = get().items.filter((item) =>
+          item.userId === userId && selected.has(item.id) && !item.read && !item.id.startsWith("ntf")
+        ).map((item) => item.id);
+        if (remote.length) {
+          const { markRemoteNotificationsRead } = await import("@/lib/supabase/posts-service");
+          await markRemoteNotificationsRead(userId, remote);
+        }
+        set((state) => ({
+          items: state.items.map((item) => item.userId === userId && selected.has(item.id) && !item.read ? { ...item, read: true } : item),
+          live: state.live?.userId === userId && selected.has(state.live.id) ? null : state.live,
         }));
-        void import("@/lib/supabase/posts-service").then(
-          ({ markRemoteNotificationsRead }) => {
-            void markRemoteNotificationsRead(userId);
-          }
-        );
       },
 
-      clearForUser: (userId) => {
-        set((s) => ({
-          items: s.items.filter((n) => n.userId !== userId),
-          live: s.live && s.live.userId === userId ? null : s.live,
+      clearForUser: async (userId, ids) => {
+        const selected = new Set(ids);
+        const remote = get().items.filter((item) =>
+          item.userId === userId && selected.has(item.id) && !item.id.startsWith("ntf")
+        ).map((item) => item.id);
+        if (remote.length) {
+          const { clearRemoteNotifications } = await import("@/lib/supabase/posts-service");
+          await clearRemoteNotifications(userId, remote);
+        }
+        set((state) => ({
+          items: state.items.filter((item) => item.userId !== userId || !selected.has(item.id)),
+          live: state.live?.userId === userId && selected.has(state.live.id) ? null : state.live,
         }));
-        void import("@/lib/supabase/posts-service").then(
-          ({ clearRemoteNotifications }) => {
-            void clearRemoteNotifications(userId);
-          }
-        );
       },
 
       clearLive: () => set({ live: null }),

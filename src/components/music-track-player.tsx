@@ -342,7 +342,7 @@ export function MusicTrackPlayer({
       {spotifySrc && (
         <div className="border-t border-white/10 px-2 pb-2 pt-1.5">
           <iframe
-            title={`${title} — ${artist}`}
+            title={`${title} por ${artist}`}
             src={spotifySrc}
             width="100%"
             height={80}
@@ -356,7 +356,7 @@ export function MusicTrackPlayer({
       {scSrc && (
         <div className="border-t border-white/10 px-2 pb-2 pt-1.5">
           <iframe
-            title={`${title} — ${artist}`}
+            title={`${title} por ${artist}`}
             src={scSrc}
             width="100%"
             height={80}

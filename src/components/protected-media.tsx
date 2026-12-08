@@ -3,245 +3,197 @@
 import { cn } from "@/lib/utils";
 import { Lock } from "@phosphor-icons/react";
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 type Props = {
   src: string;
   alt?: string;
   className?: string;
-  /**
-   * true = bloqueia truques de download (clique direito, arrastar, abrir em guia).
-   * false = <img> normal (ex.: VIP com permissão de download).
-   */
   protect?: boolean;
-  /**
-   * Conteúdo VIP bloqueado: NÃO carrega a mídia real no DOM
-   * (evita “abrir imagem em nova guia” / Network tab com URL útil).
-   */
   locked?: boolean;
-  /** Overlay extra (botão Baixar, etc.) — fica acima do escudo */
   children?: ReactNode;
 };
 
-function blockEvent(e: {
-  preventDefault: () => void;
-  stopPropagation: () => void;
-}) {
+// Reserve a stable frame before download. Older posts do not carry image dimensions,
+// so fit the whole image into the same 16:9 frame the editor uses by default.
+const frame =
+  "relative aspect-video max-h-[min(480px,70svh)] w-full overflow-hidden bg-[var(--surface)]";
+const pending = new Map<Element, () => void>();
+let observer: IntersectionObserver | undefined;
+
+function observeNearby(target: Element, reveal: () => void) {
+  if (typeof IntersectionObserver === "undefined") {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) reveal();
+    });
+    return () => { cancelled = true; };
+  }
+
+  observer ??= new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const show = pending.get(entry.target);
+      observer?.unobserve(entry.target);
+      pending.delete(entry.target);
+      show?.();
+    }
+  }, { rootMargin: "144px 0px" });
+
+  pending.set(target, reveal);
+  observer.observe(target);
+  return () => {
+    observer?.unobserve(target);
+    pending.delete(target);
+  };
+}
+
+function blockEvent(e: { preventDefault: () => void; stopPropagation: () => void }) {
   e.preventDefault();
   e.stopPropagation();
 }
 
-/**
- * Mídia de feed com anti-bypass de download (MVP client-side).
- *
- * Free / sem permissão:
- *  - render em canvas (sem <img src> clicável)
- *  - overlay transparente captura clique direito
- *  - bloqueia drag, seleção e atalhos comuns
- *
- * VIP locked (conteúdo exclusivo):
- *  - placeholder sem carregar a URL real
- *
- * Nota: proteção total só existe com URLs assinadas no servidor.
- * Isto fecha os atalhos do dia a dia (menu do browser, drag, nova guia).
- */
-export function ProtectedMedia({
-  src,
-  alt = "",
-  className,
-  protect = true,
-  locked = false,
-  children,
-}: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
+function blockSaveShortcut(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") blockEvent(e);
+}
 
-  const paint = useCallback(() => {
-    if (!protect || locked || !src || !canvasRef.current || !boxRef.current) {
-      return;
-    }
+function ProtectedCanvas({
+  src, alt, boxRef,
+}: { src: string; alt: string; boxRef: RefObject<HTMLDivElement | null> }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     const box = boxRef.current;
+    if (!canvas || !box || !src) return;
+
     const img = new Image();
-    // data: e blob: não usam CORS; https pode falhar se o host não liberar
-    if (!src.startsWith("data:") && !src.startsWith("blob:")) {
-      img.crossOrigin = "anonymous";
+    img.decoding = "async";
+    if (!src.startsWith("data:") && !src.startsWith("blob:")) img.crossOrigin = "anonymous";
+    let active = true;
+    let resize: ResizeObserver | undefined;
+    let lastSize = "";
+    canvas.style.visibility = "hidden";
+
+    function paint() {
+      if (!active || !img.naturalWidth || !canvas || !box) return;
+      const scale = Math.min(1, box.clientWidth / img.naturalWidth, box.clientHeight / img.naturalHeight);
+      if (scale <= 0) return;
+      const width = Math.max(1, Math.round(img.naturalWidth * scale));
+      const height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const size = width + ":" + height + ":" + dpr;
+      if (lastSize === size) return;
+      lastSize = size;
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.style.visibility = "visible";
     }
 
     img.onload = () => {
-      const maxW = box.clientWidth || 640;
-      const maxH = Math.min(480, Math.round(window.innerHeight * 0.7));
-      const nw = img.naturalWidth || 1;
-      const nh = img.naturalHeight || 1;
-      const scale = Math.min(1, maxW / nw, maxH / nh);
-      const w = Math.max(1, Math.round(nw * scale));
-      const h = Math.max(1, Math.round(nh * scale));
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      setFailed(false);
-    };
-
-    img.onerror = () => {
-      // Fallback visual sem expor <img> salvável: background no container
-      setFailed(true);
-    };
-
-    img.src = src;
-  }, [src, protect, locked]);
-
-  useEffect(() => {
-    paint();
-    if (!protect || locked) return;
-    const ro = new ResizeObserver(() => paint());
-    if (boxRef.current) ro.observe(boxRef.current);
-    return () => ro.disconnect();
-  }, [paint, protect, locked]);
-
-  // Bloqueia atalhos comuns enquanto o ponteiro está sobre a mídia
-  useEffect(() => {
-    if (!protect && !locked) return;
-    const el = boxRef.current;
-    if (!el) return;
-
-    function onKey(e: KeyboardEvent) {
-      if (!boxRef.current) return;
-      // Só se o foco/hover estiver na área (document.activeElement check fraco)
-      const isMod = e.ctrlKey || e.metaKey;
-      if (isMod && (e.key === "s" || e.key === "S")) {
-        e.preventDefault();
+      if (!active) return;
+      paint();
+      setFailedSrc((previous) => previous === src ? null : previous);
+      // Repaint the existing decoded image on resize; never start a second download.
+      if (typeof ResizeObserver !== "undefined") {
+        resize = new ResizeObserver(paint);
+        resize.observe(box);
       }
-    }
+    };
+    img.onerror = () => { if (active) setFailedSrc(src); };
+    img.src = src;
+    return () => {
+      active = false;
+      img.onload = null;
+      img.onerror = null;
+      resize?.disconnect();
+    };
+  }, [src, boxRef]);
 
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [protect, locked]);
-
-  // ── Conteúdo VIP bloqueado: zero bytes da mídia real ──
-  if (locked) {
-    return (
-      <div
-        ref={boxRef}
-        className={cn(
-          "relative flex min-h-[200px] w-full items-center justify-center overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 dark:border-zinc-700 dark:bg-zinc-800",
-          className
-        )}
-        onContextMenu={blockEvent}
-        onDragStart={blockEvent}
-      >
-        <div className="flex flex-col items-center gap-2 p-8 text-neutral-400">
-          <Lock size={28} weight="bold" aria-hidden />
-          <span className="text-[12px] font-medium">Mídia exclusiva VIP</span>
-        </div>
-        {children}
-      </div>
-    );
-  }
-
-  // ── VIP com permissão: <img> normal + download oficial ──
-  if (!protect) {
-    return (
-      <div
-        ref={boxRef}
-        className={cn("relative overflow-hidden", className)}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt={alt}
-          draggable={false}
-          className="max-h-[min(480px,70vh)] w-full object-contain object-center"
-        />
-        {children ? (
-          <div className="absolute bottom-2 right-2 z-10">{children}</div>
-        ) : null}
-      </div>
-    );
-  }
-
-  // ── Free / sem download: canvas + escudo ──
-  const fallbackStyle: CSSProperties | undefined = failed
-    ? {
-        backgroundImage: `url("${src.replace(/"/g, "%22")}")`,
+  return (
+    <div
+      className="absolute inset-0 flex items-center justify-center"
+      role="img"
+      aria-label={alt || "Mídia do post"}
+      style={failed ? {
+        backgroundImage: `url(${JSON.stringify(src)})`,
         backgroundSize: "contain",
         backgroundPosition: "center",
         backgroundRepeat: "no-repeat",
-        minHeight: 200,
-      }
-    : undefined;
+      } : undefined}
+    >
+      <canvas ref={canvasRef} className="max-h-full max-w-full" aria-hidden />
+    </div>
+  );
+}
+
+/** UI download guard; authorization still belongs to the server. */
+export function ProtectedMedia({ src, alt = "", className, protect = true, locked = false, children }: Props) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [nearby, setNearby] = useState(false);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || locked || nearby || !src) return;
+    return observeNearby(box, () => setNearby(true));
+  }, [locked, nearby, src]);
+
+  if (locked) {
+    // A locked attachment never emits the real URL in the DOM or requests it.
+    return (
+      <div data-media-frame className={cn(frame, "flex items-center justify-center", className)}
+        onContextMenu={blockEvent} onDragStart={blockEvent}>
+        <div className="flex flex-col items-center gap-2 p-8 text-neutral-500 dark:text-neutral-400">
+          <Lock size={28} weight="bold" aria-hidden />
+          <span className="text-[13px] font-medium">Mídia exclusiva VIP</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
       ref={boxRef}
-      className={cn(
-        "relative select-none overflow-hidden",
-        "[&_*]:select-none",
-        className
-      )}
-      onContextMenu={blockEvent}
-      onDragStart={blockEvent}
-      onCopy={blockEvent}
-      style={{ WebkitUserSelect: "none", userSelect: "none" }}
+      data-media-frame
+      className={cn(frame, protect && "select-none", className)}
+      onContextMenu={protect ? blockEvent : undefined}
+      onDragStart={protect ? blockEvent : undefined}
+      onCopy={protect ? blockEvent : undefined}
+      onKeyDown={protect ? blockSaveShortcut : undefined}
+      style={protect ? { WebkitTouchCallout: "none" } : undefined}
     >
-      <div
-        className="flex w-full items-center justify-center bg-neutral-100 dark:bg-zinc-900"
-        style={fallbackStyle}
-        role="img"
-        aria-label={alt || "Mídia do post"}
-      >
-        {!failed && (
-          <canvas
-            ref={canvasRef}
-            className="max-h-[min(480px,70vh)] max-w-full"
-            // canvas ainda pode ter “salvar como” em alguns browsers — escudo cobre
-          />
-        )}
-        {failed && <div className="min-h-[200px] w-full" aria-hidden />}
-      </div>
-
-      {/* Escudo: captura clique direito / long-press / arrastar */}
-      <div
-        className="absolute inset-0 z-[2] cursor-default"
-        aria-hidden
-        onContextMenu={blockEvent}
-        onDragStart={blockEvent}
-        onMouseDown={(e) => {
-          // botão do meio / auxiliar
-          if (e.button === 1 || e.button === 2) blockEvent(e);
-        }}
-        onAuxClick={blockEvent}
-        style={{
-          // impede seleção e drag no WebKit
-          WebkitTouchCallout: "none",
-          WebkitUserSelect: "none",
-          userSelect: "none",
-        }}
-      />
-
-      {/* Controles legítimos (Baixar VIP, etc.) acima do escudo */}
-      {children ? (
-        <div className="pointer-events-none absolute inset-0 z-[3]">
-          <div className="pointer-events-auto absolute bottom-2 right-2">
-            {children}
-          </div>
-        </div>
+      {nearby && src ? (
+        protect ? (
+          <ProtectedCanvas src={src} alt={alt} boxRef={boxRef} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt={alt} decoding="async" draggable={false}
+            className="absolute inset-0 h-full w-full object-contain object-center" />
+        )
       ) : null}
+      {protect ? (
+        <div
+          className="absolute inset-0 z-[2] cursor-default"
+          aria-hidden
+          onMouseDown={(e) => { if (e.button === 1 || e.button === 2) blockEvent(e); }}
+          onAuxClick={blockEvent}
+        />
+      ) : null}
+      {children ? <div className="absolute bottom-2 right-2 z-[3]">{children}</div> : null}
     </div>
   );
 }

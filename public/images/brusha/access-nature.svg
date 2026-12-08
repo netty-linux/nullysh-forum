@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="350" viewBox="0 0 600 350">
+<defs>
+ <clipPath id="land"><path d="M38 116C82 50 199 22 329 30c118 7 197 47 226 99 31 57 12 139-49 170-58 30-129 25-208 23-91-3-167 18-223-13-62-35-76-130-37-193Z"/></clipPath>
+ <pattern id="waves" width="70" height="18" patternUnits="userSpaceOnUse"><path d="M-35 8Q-18 4 0 8t35 0 35 0 35 0" fill="none" stroke="#e0f2fa" stroke-width="1.5" opacity=".67"/></pattern>
+ <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" stitchTiles="stitch" seed="17"/><feColorMatrix type="saturate" values="0"/></filter>
+ <g id="sprig">
+  <path d="M0 0q-5-72 13-136" fill="none" stroke="#315f49" stroke-width="3" stroke-linecap="round"/>
+  <path d="M11-109q-21-17-13-50 23 22 13 50Z" fill="#376a51"/>
+  <path d="M7-93q7-36 31-43-5 32-31 43Z" fill="#508364"/>
+  <path d="M3-79q-33-9-42-40 31 13 42 40Z" fill="#315f49"/>
+  <path d="M1-54q11-32 43-42-9 28-43 42Z" fill="#427756"/>
+  <path d="M0-31q-24-7-40-31 26 2 40 31Z" fill="#508364"/>
+  <path d="M1-53q17-22 33-33M3-79q-14-14-30-25m37-6q-5-20-9-34" stroke="#a3b598" stroke-opacity=".6" fill="none" stroke-width="1.3"/>
+ </g>
+ <g id="daisy">
+  <path d="M0 4q-4 18 0 45" stroke="#476a52" stroke-width="2.5" fill="none"/>
+  <path d="M-1 29q-15-3-20-13 18 1 20 13Z" fill="#538264"/>
+  <path d="M0-4C-18-19 0-36 8-19q3 7-2 15C21-19 33-4 18 4q-7 4-12 1C25 15 12 28 2 14q-4-6-3-9C-8 24-24 14-14 4q6-4 11-4C-24-1-24-19-10-15q6 1 10 11Z" fill="#fbf9ef"/>
+  <circle r="6.5" fill="#ecb537"/><circle cx="-2" cy="-2" r="2.5" fill="#ffe290"/>
+ </g>
+ <linearGradient id="robotShell" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+  <stop stop-color="#f7fff2" stop-opacity=".97"/><stop offset=".43" stop-color="#d0e8dd" stop-opacity=".92"/><stop offset="1" stop-color="#6e9e94" stop-opacity=".93"/>
+ </linearGradient>
+ <linearGradient id="robotBody" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+  <stop stop-color="#e6f7ea"/><stop offset=".58" stop-color="#a1c9ba"/><stop offset="1" stop-color="#658f86"/>
+ </linearGradient>
+ <linearGradient id="robotVisor" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+  <stop stop-color="#4d6669"/><stop offset=".48" stop-color="#26434b"/><stop offset="1" stop-color="#172d34"/>
+ </linearGradient>
+ <linearGradient id="wateringCan" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+  <stop stop-color="#f5d78c"/><stop offset=".64" stop-color="#dbae56"/><stop offset="1" stop-color="#aa793f"/>
+ </linearGradient>
+</defs>
+<g clip-path="url(#land)">
+ <path d="M0 0h600v350H0z" fill="#ede8dd"/>
+ <circle cx="435" cy="109" r="36" fill="#f6c653"/>
+ <path d="M407 110q14-28 36-27-16 5-28 18z" fill="#ffdd83"/>
+ <path d="M-15 198q112 9 192-31t176 30q84 46 243-28v181H0z" fill="#a9d7e8"/>
+ <path d="M-15 231q129-59 232-12t208 10q95-41 186-26v147H0z" fill="#7fbcd5"/>
+ <path d="M-15 231q129-59 232-12t208 10q95-41 186-26v147H0z" fill="url(#waves)"/>
+ <path d="M-9 278q125-49 245 2t192-7q71-23 181-13v90H0z" fill="#679474"/>
+ <path d="M-4 306q122-64 211-2 49 32 131 12t154-22q56-6 113 15v41H0z" fill="#396b53"/>
+ <use href="#sprig" transform="translate(107 331) rotate(-13) scale(1.12)"/>
+ <use href="#sprig" transform="translate(488 335) rotate(18) scale(1.34)"/>
+ <use href="#sprig" transform="translate(398 333) rotate(-23) scale(.69)"/>
+ <use href="#sprig" transform="translate(179 344) rotate(21) scale(.48)"/>
+ <use href="#daisy" transform="translate(148 284) rotate(-9) scale(.82)"/>
+ <use href="#daisy" transform="translate(429 294) rotate(13) scale(1.04)"/>
+ <use href="#daisy" transform="translate(532 320) rotate(17) scale(.6)"/>
+ <g id="garden-robot">
+  <ellipse cx="311" cy="306" rx="55" ry="7" fill="#234e46" opacity=".23"/>
+  <path d="M281 267l-5 18q-3 11 10 12l15 1 4-10 4-20m10 0 4 18 1 12 17-1q13-2 9-11l-9-22" fill="#36595b"/>
+  <path d="M279 290q10-3 24-1 5 1 4 6-1 4-7 4h-18q-7 0-7-4 0-3 4-5Zm47-2q10-2 20 0 7 2 7 6 0 5-9 5h-17q-5-1-5-5 0-4 4-6Z" fill="url(#robotShell)" stroke="#596f68" stroke-width="1.1"/>
+  <path d="M278 235q12-18 38-15 23 0 34 16 8 12 2 32-6 19-37 21-31 1-40-19-8-20 3-35Z" fill="url(#robotBody)" stroke="#698d83" stroke-width="1.45"/>
+  <path d="M278 242q7-14 33-15 15-2 27 7-42-1-49 32-9-6-11-24Z" fill="#f2fff6" opacity=".48"/>
+  <path d="M304 266q10 5 27-2" fill="none" stroke="#dceee0" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="314" cy="251" r="6" fill="#45766e"/>
+  <path d="M311 250q3-4 7-1-1 5-5 5l1-3-3-1Z" fill="#dcf5bd"/>
+  <path d="M278 242q-10 2-15 15-3 11 6 15 5 1 5-6l7-14" fill="url(#robotShell)" stroke="#72968b" stroke-width="1.4"/>
+  <path d="M346 236q7-4 14 0l17 10q7 7 0 13-4 3-10 0l-19-10" fill="url(#robotBody)" stroke="#72968b" stroke-width="1.5"/>
+  <circle cx="348" cy="243" r="5.5" fill="#8cae9f" stroke="#dbeade" stroke-width="1.4"/>
+  <g transform="rotate(16 388 252)" id="watering-can">
+    <path d="M378 240q-17-9-21 3-3 9 9 15" fill="none" stroke="#a7794e" stroke-width="5" stroke-linecap="round"/>
+    <path d="M399 257l20-16 2 6-19 20Z" fill="#be9053"/>
+    <path d="M419 240q5-4 7 0l2 6q0 3-4 4l-5-4Z" fill="#efd391"/>
+    <path d="M367 247q3-8 15-9 13-1 18 7l6 17q2 6-6 9-12 4-24 0-7-2-7-8Z" fill="url(#wateringCan)" stroke="#a97e49" stroke-width="1.3"/>
+    <ellipse cx="383" cy="241" rx="8.5" ry="2.4" fill="#8f6842"/>
+    <path d="M373 251q1-5 6-6" fill="none" stroke="#fae5ab" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <path d="M369 249q5-6 9-3l3 4q2 4-3 7-6 2-9-3Z" fill="#d2e7db" stroke="#72968b" stroke-width="1"/>
+  <g id="watering-drops" fill="#d4f5f1" stroke="#5a9ba6" stroke-width="1.5" stroke-linecap="round">
+    <path d="M427 258q4 6 0 8-4 1-3-3ZM436 262q6 5 2 8-4 2-4-2ZM421 271q4 4 1 7-4 1-4-2ZM431 275q5 4 2 7-4 2-4-2Z"/>
+    <path d="M418 286l-3 2m21-4 4-1" fill="none"/>
+  </g>
+  <path d="M299 171q-6-10-4-18" fill="none" stroke="#577c72" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M295 156q-9-3-10-10 8 1 11 7 3-10 12-11-2 9-13 14Z" fill="#6f9d78"/>
+  <path d="M261 201q0-27 24-36 23-8 49 1 23 8 30 30 5 20-10 32-16 11-40 12-27 1-42-10-12-9-11-29Z" fill="url(#robotShell)" stroke="#6e8d85" stroke-width="1.6"/>
+  <path d="M266 201q0-21 20-30 15-7 34-4-20 4-31 12-10 8-13 19Z" fill="#fffdf3" opacity=".8"/>
+  <path d="M275 225q22 15 57 8" fill="none" stroke="#e7f7e8" stroke-width="1.7" stroke-linecap="round" opacity=".8"/>
+  <path d="M289 196q9-12 32-14 18-2 30 7 10 9 6 22-5 13-25 15-27 3-41-6-10-8-2-24Z" fill="url(#robotVisor)" stroke="#b6ccb9" stroke-width="1.3"/>
+  <path d="M300 194q13-8 33-8" fill="none" stroke="#bde7db" stroke-width="1.25" opacity=".44" stroke-linecap="round"/>
+  <path d="M315 207v-4m17 3v-4" stroke="#d9f3c4" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M320 215q5 3 9-1" stroke="#c2e5b8" stroke-width="1.45" fill="none" stroke-linecap="round"/>
+ </g>
+ <path d="M0 0h600v350H0z" filter="url(#grain)" opacity=".12" style="mix-blend-mode:soft-light"/>
+</g>
+</svg>

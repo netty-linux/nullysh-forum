@@ -1,22 +1,14 @@
 "use client";
 
-/**
- * Hidrata o feed a partir do Supabase e assina realtime seletivo.
- *
- * DELETE de posts NÃO é propagado em tempo real para outros usuários —
- * apagar o próprio post deve ser silencioso (sem o feed de terceiros
- * “sumir” o card na cara deles). A remoção só entra no próximo reconcile
- * (reload, troca de aba, intervalo) sem toast/animação de alerta.
- *
- * INSERT/UPDATE de posts e comments continuam em tempo real (likes, etc.).
- */
-
+// Realtime deletes are authoritative; capped reads are merged without pruning cached rows.
+import { useAuthStore } from "@/lib/auth-store";
+import { emptyRemoteFeed, useRemoteFeed } from "@/lib/remote-feed-store";
 import { useForumStore } from "@/lib/forum-store";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
-  fetchRemoteComments,
-  fetchRemotePosts,
+  fetchRemotePostPage,
+  type RemotePostCursor,
   fetchRemoteReposts,
   mapPostRow,
   rowToComment,
@@ -24,122 +16,149 @@ import {
 } from "@/lib/supabase/posts-service";
 import type { PostRow } from "@/lib/supabase/database.types";
 import type { PostRepost } from "@/lib/types";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 function waitForForumPersist(): Promise<void> {
   const api = useForumStore.persist;
   if (api.hasHydrated()) return Promise.resolve();
   return new Promise((resolve) => {
-    const unsub = api.onFinishHydration(() => {
-      unsub();
-      resolve();
-    });
-    // safety
-    window.setTimeout(() => {
-      unsub();
-      resolve();
-    }, 2500);
-  });
-}
-
-/**
- * Remove do store local posts que sumiram no Postgres, sem toast e sem
- * reordenar o feed inteiro — só filtra o que não existe mais.
- */
-function pruneDeletedPostsSilently(remoteIds: Set<string>) {
-  useForumStore.setState((s) => {
-    const gone = s.posts.filter(
-      (p) => !p.id.startsWith("post_") && !remoteIds.has(p.id)
-    );
-    if (gone.length === 0) return s;
-    const goneIds = new Set(gone.map((p) => p.id));
-    return {
-      posts: s.posts.filter((p) => !goneIds.has(p.id)),
-      comments: s.comments.filter((c) => !goneIds.has(c.postId)),
-      reposts: s.reposts.filter((r) => !goneIds.has(r.postId)),
-    };
+    const done = () => { window.clearTimeout(timeout); unsub(); resolve(); };
+    const unsub = api.onFinishHydration(done);
+    const timeout = window.setTimeout(done, 2500);
   });
 }
 
 export function PostsBridge({ children }: { children: React.ReactNode }) {
+  return <>{isSupabaseConfigured() && <RemotePostsBridge />}{children}</>;
+}
+
+function RemotePostsBridge() {
+  const pathname = usePathname();
+  const onForum = pathname === "/app" || pathname?.startsWith("/app/");
+  const account = useAuthStore((s) => s.hydrated ? s.currentUserId : null);
   const hydratePosts = useForumStore((s) => s.hydratePosts);
-  const hydrateComments = useForumStore((s) => s.hydrateComments);
   const hydrateReposts = useForumStore((s) => s.hydrateReposts);
   const upsertPost = useForumStore((s) => s.upsertPost);
   const upsertComment = useForumStore((s) => s.upsertComment);
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    if (!onForum || !account) return;
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
 
     let cancelled = false;
+    let tail: RemotePostCursor | null | undefined;
+    let lastHeadAttempt = -Infinity;
+    type Sync = {
+      mode: "head" | "older";
+      controller: AbortController;
+      touchedPosts: Set<string>;
+      unseenUpdates: Map<string, PostRow>;
+      touchedReposts: Set<string>;
+      promise: Promise<boolean>;
+    };
+    let currentSync: Sync | null = null;
 
-    async function fullHydrate() {
-      const posts = await fetchRemotePosts(100);
-      if (cancelled) return;
-      hydratePosts(posts);
-
-      const postIds = posts.map((p) => p.id);
-      const comments = await fetchRemoteComments(
-        postIds.length > 0 ? postIds : undefined
-      );
-      if (cancelled) return;
-      hydrateComments(comments);
-
-      const reposts = await fetchRemoteReposts(
-        postIds.length > 0 ? postIds : undefined
-      );
-      if (cancelled) return;
-      hydrateReposts(
-        reposts.map(
-          (r): PostRepost => ({
-            id: r.id,
-            postId: r.postId,
-            userId: r.userId,
-            userName: r.userName,
-            createdAt: r.createdAt,
-          })
-        )
-      );
-    }
-
-    /** Só remove posts apagados — não chama atenção (sem realtime DELETE). */
-    async function silentPrune() {
-      try {
-        const posts = await fetchRemotePosts(100);
-        if (cancelled) return;
-        pruneDeletedPostsSilently(new Set(posts.map((p) => p.id)));
-      } catch {
-        /* ignore */
+    function read(mode: Sync["mode"]): Promise<boolean> {
+      if (cancelled) return Promise.resolve(false);
+      if (currentSync) {
+        const active = currentSync;
+        return mode === "older" && active.mode === "head" && tail !== undefined
+          ? active.promise.then(() => read("older"))
+          : active.promise;
       }
-    }
+      if (mode === "older" && tail === null) return Promise.resolve(true);
+      const initial = tail === undefined;
+      const reportProgress = initial || mode === "older";
+      if (mode === "head" || initial) lastHeadAttempt = Date.now();
+      const controller = new AbortController();
+      const sync: Sync = {
+        mode,
+        controller,
+        touchedPosts: new Set(),
+        unseenUpdates: new Map(),
+        touchedReposts: new Set(),
+        promise: Promise.resolve(false),
+      };
+      currentSync = sync;
+      if (reportProgress) useRemoteFeed.setState({ loadingRemotePosts: true, remotePostsError: false });
 
-    (async () => {
-      try {
-        await waitForForumPersist();
-        if (cancelled) return;
-        await fullHydrate();
-        if (!cancelled) {
-          console.info("[posts-bridge] hydrated from Supabase");
+      sync.promise = (async () => {
+        try {
+          await waitForForumPersist();
+          if (cancelled) return false;
+          const cachedBefore = new Map(useForumStore.getState().posts.map((post) => [post.id, post]));
+          const { posts, nextCursor } = await fetchRemotePostPage(
+            mode === "older" ? tail ?? undefined : undefined,
+            controller.signal,
+          );
+          if (cancelled) return false;
+          const cachedAfter = new Map(useForumStore.getState().posts.map((post) => [post.id, post]));
+          hydratePosts(posts.flatMap((post) => {
+            if (sync.touchedPosts.has(post.id)) {
+              const fresh = sync.unseenUpdates.get(post.id);
+              return fresh && !cachedAfter.has(post.id) ? [mapPostRow(fresh)] : [];
+            }
+            return cachedAfter.get(post.id) === cachedBefore.get(post.id) ? [post] : [];
+          }));
+          if (initial || mode === "older") {
+            tail = nextCursor;
+            useRemoteFeed.setState({ hasMoreRemotePosts: tail !== null, remotePostsError: false });
+          }
+
+          // Repost hydration only applies to the posts in this page, never a
+          // large global snapshot. A separate failure must not undo the page.
+          const live = new Set(useForumStore.getState().posts.map((post) => post.id));
+          const livePostIds = posts.flatMap((post) => live.has(post.id) ? [post.id] : []);
+          if (livePostIds.length) {
+            try {
+              const actorKey = (repost: PostRepost) => repost.postId + ":" + repost.userId;
+              const beforeReposts = new Map(useForumStore.getState().reposts
+                .map((repost) => [actorKey(repost), repost]));
+              const reposts = await fetchRemoteReposts(livePostIds, controller.signal);
+              if (cancelled) return false;
+              const latestState = useForumStore.getState();
+              const latest = new Set(latestState.posts.map((post) => post.id));
+              const afterReposts = new Map(latestState.reposts.map((repost) => [actorKey(repost), repost]));
+              hydrateReposts(reposts.filter((repost) => {
+                const key = actorKey(repost);
+                return !sync.touchedReposts.has(repost.id) && latest.has(repost.postId)
+                  && beforeReposts.get(key) === afterReposts.get(key);
+              }));
+            } catch (error) {
+              if (!cancelled) console.warn("[posts-bridge] repost refresh failed; cache retained", error);
+            }
+          }
+          return true;
+        } catch (error) {
+          if (!cancelled) {
+            if (reportProgress) useRemoteFeed.setState({ remotePostsError: true });
+            console.warn("[posts-bridge] refresh failed; cached feed retained", error);
+          }
+          return false;
+        } finally {
+          currentSync = null;
+          if (!cancelled && reportProgress) useRemoteFeed.setState({ loadingRemotePosts: false });
         }
-      } catch (e) {
-        console.error("[posts-bridge] hydrate failed", e);
-      }
-    })();
+      })();
+      return sync.promise;
+    }
 
-    // Reconcile silencioso: volta à aba / a cada ~3 min
+    function refreshHead() {
+      if (Date.now() - lastHeadAttempt >= 30_000) void read("head");
+    }
+    function loadMoreRemotePosts() {
+      return read("older");
+    }
+    useRemoteFeed.setState({ ...emptyRemoteFeed, loadMoreRemotePosts });
+
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void silentPrune();
-      }
+      if (document.visibilityState === "visible") refreshHead();
     };
     document.addEventListener("visibilitychange", onVisible);
-    const pruneTimer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void silentPrune();
-      }
-    }, 180_000);
+    const syncTimer = window.setInterval(onVisible, 180_000);
+
 
     const channel = supabase
       .channel("nullysh-social")
@@ -148,7 +167,11 @@ export function PostsBridge({ children }: { children: React.ReactNode }) {
         { event: "INSERT", schema: "public", table: "posts" },
         (payload) => {
           const row = payload.new as PostRow;
-          if (row?.id) upsertPost(mapPostRow(row));
+          if (row?.id) {
+            currentSync?.touchedPosts.add(row.id);
+            currentSync?.unseenUpdates.delete(row.id);
+            upsertPost(mapPostRow(row));
+          }
         }
       )
       .on(
@@ -162,10 +185,22 @@ export function PostsBridge({ children }: { children: React.ReactNode }) {
           const stillThere = useForumStore
             .getState()
             .posts.some((p) => p.id === row.id);
+          currentSync?.touchedPosts.add(row.id);
           if (stillThere) upsertPost(mapPostRow(row));
+          else currentSync?.unseenUpdates.set(row.id, row);
         }
       )
-      // propositalmente SEM handler de DELETE em posts — apagar é silencioso
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "posts" },
+        (payload) => {
+          const row = payload.old as { id?: string };
+          if (!row.id) return;
+          currentSync?.touchedPosts.add(row.id);
+          currentSync?.unseenUpdates.delete(row.id);
+          useForumStore.getState().removePostById(row.id);
+        }
+      )
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "comments" },
@@ -209,21 +244,8 @@ export function PostsBridge({ children }: { children: React.ReactNode }) {
         "postgres_changes",
         { event: "DELETE", schema: "public", table: "comments" },
         (payload) => {
-          // Comentário apagado: remove sem toast (menos ruidoso que post sumindo)
-          const row = payload.old as { id?: string; post_id?: string };
-          if (!row?.id) return;
-          useForumStore.setState((s) => {
-            const found = s.comments.find((c) => c.id === row.id);
-            if (!found) return s;
-            return {
-              comments: s.comments.filter((c) => c.id !== row.id),
-              posts: s.posts.map((p) =>
-                p.id === found.postId
-                  ? { ...p, comments: Math.max(0, p.comments - 1) }
-                  : p
-              ),
-            };
-          });
+          const row = payload.old as { id?: string };
+          if (row.id) useForumStore.getState().removeRemoteComment(row.id);
         }
       )
       .on(
@@ -232,6 +254,7 @@ export function PostsBridge({ children }: { children: React.ReactNode }) {
         (payload) => {
           const r = payload.new as Record<string, unknown>;
           if (!r?.id) return;
+          currentSync?.touchedReposts.add(String(r.id));
           const repost: PostRepost = {
             id: String(r.id),
             postId: String(r.post_id),
@@ -256,28 +279,39 @@ export function PostsBridge({ children }: { children: React.ReactNode }) {
         (payload) => {
           const r = payload.old as { id?: string };
           if (!r?.id) return;
+          currentSync?.touchedReposts.add(r.id);
           useForumStore.setState((s) => ({
             reposts: s.reposts.filter((x) => x.id !== r.id),
           }));
         }
-      )
-      .subscribe((status) => {
-        console.info("[posts-bridge] realtime", status);
+      );
+
+    void waitForForumPersist().then(() => {
+      if (cancelled) return;
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") refreshHead();
       });
+      refreshHead();
+    });
 
     return () => {
       cancelled = true;
+      currentSync?.controller.abort();
+      if (useRemoteFeed.getState().loadMoreRemotePosts === loadMoreRemotePosts) {
+        useRemoteFeed.setState(emptyRemoteFeed);
+      }
       document.removeEventListener("visibilitychange", onVisible);
-      window.clearInterval(pruneTimer);
+      window.clearInterval(syncTimer);
       void supabase.removeChannel(channel);
     };
   }, [
+    account,
+    onForum,
     hydratePosts,
-    hydrateComments,
     hydrateReposts,
     upsertPost,
     upsertComment,
   ]);
 
-  return <>{children}</>;
+  return null;
 }

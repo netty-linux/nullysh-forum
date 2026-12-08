@@ -30,7 +30,7 @@ export function Logo({
     >
       <span
         className={cn(
-          "relative inline-flex shrink-0 overflow-hidden bg-white",
+          "relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#f8f6f1]",
           sizes[size].radius,
           "ring-1 ring-black/5 shadow-[0_1px_2px_rgb(31_31_31/0.08)]",
           "transition-transform duration-200 group-active:scale-[0.97]"
@@ -38,11 +38,12 @@ export function Logo({
         style={{ width: px, height: px }}
       >
         <Image
-          src="/brand/logo.jpg"
+          src="/favicon.svg"
           alt="Nullysh Forum"
           width={px}
           height={px}
-          className="h-full w-full object-cover"
+          className="h-[76%] w-[76%] object-contain"
+          unoptimized
           priority
         />
       </span>

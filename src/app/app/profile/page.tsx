@@ -18,6 +18,7 @@ import {
   MusicPlatformIcon,
   musicPlatformLabel,
 } from "@/components/music-platform-icon";
+import { ProfileActivity } from "@/components/profile-activity";
 import { ProfileEmblem } from "@/components/profile-emblem";
 import { ProfileLinkIcon } from "@/components/profile-link-icon";
 import { ProfileSection } from "@/components/profile-section";
@@ -42,6 +43,7 @@ import {
   evaluateEmblems,
   type EmblemId,
 } from "@/lib/emblems";
+import { FORUM_FEATURES } from "@/lib/forum-features";
 import { useForumStore } from "@/lib/forum-store";
 import {
   fileToDataUrl,
@@ -70,9 +72,7 @@ import {
   formatDate,
   isValidUrl,
   normalizeUrl,
-  normalizeUsername,
   uid,
-  usernameValidationError,
 } from "@/lib/utils";
 import {
   Camera,
@@ -89,16 +89,13 @@ import {
   X,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 export default function ProfilePage() {
   const { user } = useAuth();
   const updateProfile = useAuthStore((s) => s.updateProfile);
-  const logout = useAuthStore((s) => s.logout);
   const posts = useForumStore((s) => s.posts);
   const follows = useSocialStore((s) => s.follows);
-  const router = useRouter();
   // Contagens derivadas do grafo (re-render garantido quando follows muda)
   const nFollowers = useMemo(
     () =>
@@ -115,16 +112,10 @@ export default function ProfilePage() {
     [follows, user]
   );
 
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
   const [bio, setBio] = useState("");
-  const [password, setPassword] = useState("");
   const [followListOpen, setFollowListOpen] = useState(false);
   const [followListMode, setFollowListMode] =
     useState<FollowListMode>("followers");
-  /** Só envia senha ao Supabase quando o usuário abre “Alterar senha” de propósito */
-  const [changePassword, setChangePassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
@@ -134,10 +125,6 @@ export default function ProfilePage() {
   const [interests, setInterests] = useState<string[]>([]);
   const [goals, setGoals] = useState<string[]>([]);
   const [customGoal, setCustomGoal] = useState("");
-  const [seekingMentorship, setSeekingMentorship] = useState(false);
-  const [offeringMentorship, setOfferingMentorship] = useState(false);
-  const [mentorTopics, setMentorTopics] = useState<string[]>([]);
-  const [customMentorTopic, setCustomMentorTopic] = useState("");
   const [links, setLinks] = useState<ProfileLink[]>([]);
   const [badgesUnlocked, setBadgesUnlocked] = useState<EmblemId[]>([]);
   const [badgeEquipped, setBadgeEquipped] = useState<EmblemId | null>(null);
@@ -167,22 +154,16 @@ export default function ProfilePage() {
   // Hidrata o form quando troca de usuário (login/logout) — durante a
   // renderização, sem efeito. Usa user?.id como chave para não resetar
   // os campos a cada atualização otimista do próprio usuário.
-  const [prevUserId, setPrevUserId] = useState(user?.id ?? null);
+  const [prevUserId, setPrevUserId] = useState<string | null>(null);
   if (prevUserId !== (user?.id ?? null)) {
     setPrevUserId(user?.id ?? null);
     if (user) {
-      setName(user.name);
-      setUsername(displayUsername(user));
-      setEmail(user.email);
       setBio(user.bio || "");
       setAvatarUrl(user.avatarUrl ?? null);
       setBannerUrl(user.bannerUrl ?? null);
       setBannerFit(user.bannerFit ?? null);
       setInterests(user.interests ?? []);
       setGoals(user.goals ?? []);
-      setSeekingMentorship(user.seekingMentorship ?? false);
-      setOfferingMentorship(user.offeringMentorship ?? false);
-      setMentorTopics(user.mentorTopics ?? []);
       setLinks(user.links ?? []);
       setTracks(user.isVip ? user.favoriteTracks ?? [] : []);
       setBadgesUnlocked(user.badgesUnlocked ?? []);
@@ -363,14 +344,6 @@ export default function ProfilePage() {
     );
   }
 
-  function toggleMentorTopic(tag: string) {
-    setMentorTopics((prev) =>
-      prev.some((t) => t.toLowerCase() === tag.toLowerCase())
-        ? prev.filter((t) => t.toLowerCase() !== tag.toLowerCase())
-        : [...prev, tag]
-    );
-  }
-
   function addGoal(goal: string) {
     const g = goal.trim();
     if (!g) return;
@@ -382,17 +355,6 @@ export default function ProfilePage() {
     setError("");
     setGoals((prev) => [...prev, g]);
     setCustomGoal("");
-  }
-
-  function addMentorTopic(topic: string) {
-    const t = topic.trim();
-    if (!t) return;
-    if (mentorTopics.some((x) => x.toLowerCase() === t.toLowerCase())) {
-      setCustomMentorTopic("");
-      return;
-    }
-    setMentorTopics((prev) => [...prev, t]);
-    setCustomMentorTopic("");
   }
 
   const linkLimit = maxProfileLinks(!!user?.isVip);
@@ -495,7 +457,7 @@ export default function ProfilePage() {
     e.preventDefault();
     setError("");
     setMessage("");
-    if (links.length > linkLimit) {
+    if (FORUM_FEATURES.profileExtras && links.length > linkLimit) {
       setError(
         user?.isVip
           ? `Remova links extras (máx. ${linkLimit} no VIP).`
@@ -503,55 +465,34 @@ export default function ProfilePage() {
       );
       return;
     }
-    if (user?.isVip && tracks.length > trackLimit) {
+    if (FORUM_FEATURES.profileExtras && user?.isVip && tracks.length > trackLimit) {
       setError(`Máximo de ${trackLimit} músicas no VIP.`);
       return;
     }
-    // Senha só quando o usuário abriu o bloco e digitou uma nova
-    const wantsPasswordChange =
-      changePassword && password.trim().length > 0;
-    if (wantsPasswordChange && password.trim().length < 6) {
-      setError("A nova senha precisa ter no mínimo 6 caracteres.");
-      return;
-    }
-    const handleErr = usernameValidationError(username);
-    if (handleErr) {
-      setError(handleErr);
-      return;
-    }
-
     setSaving(true);
     try {
       const result = await updateProfile({
-        name,
-        username: normalizeUsername(username),
-        email,
-        bio,
-        // Nunca manda senha no save normal — autofill do browser quebrava o upload
-        ...(wantsPasswordChange ? { password: password.trim() } : {}),
         avatarUrl,
         bannerUrl,
         bannerFit:
           bannerUrl && isGifDataUrl(bannerUrl)
             ? bannerFit ?? DEFAULT_BANNER_FIT
             : null,
-        avatarFrame: null,
-        interests,
-        goals,
-        seekingMentorship,
-        offeringMentorship,
-        mentorTopics: offeringMentorship ? mentorTopics : [],
-        links: links.slice(0, linkLimit),
-        favoriteTracks: user?.isVip ? tracks.slice(0, trackLimit) : [],
-        badgesUnlocked,
-        badgeEquipped,
+        ...(FORUM_FEATURES.profileExtras ? {
+          bio,
+          avatarFrame: null,
+          interests,
+          goals,
+          links: links.slice(0, linkLimit),
+          favoriteTracks: user?.isVip ? tracks.slice(0, trackLimit) : [],
+          badgesUnlocked,
+          badgeEquipped,
+        } : {}),
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      setPassword("");
-      setChangePassword(false);
       // sincroniza preview com URLs remotas (Supabase Storage)
       if (result.user) {
         setAvatarUrl(result.user.avatarUrl ?? null);
@@ -572,51 +513,34 @@ export default function ProfilePage() {
 
   const hasUnsavedChanges = useMemo(() => {
     if (!user) return false;
-    if (changePassword && password.length > 0) return true;
-    if (name.trim() !== user.name) return true;
-    if (normalizeUsername(username) !== displayUsername(user)) return true;
-    if (email.trim().toLowerCase() !== user.email) return true;
-    if ((bio || "") !== (user.bio || "")) return true;
+    if (FORUM_FEATURES.profileExtras && (bio || "") !== (user.bio || "")) return true;
     if ((avatarUrl || null) !== (user.avatarUrl || null)) return true;
     if ((bannerUrl || null) !== (user.bannerUrl || null)) return true;
     if (
       JSON.stringify(bannerFit) !== JSON.stringify(user.bannerFit ?? null)
     )
       return true;
-    if (seekingMentorship !== !!user.seekingMentorship) return true;
-    if (offeringMentorship !== !!user.offeringMentorship) return true;
-    if (JSON.stringify(interests) !== JSON.stringify(user.interests ?? []))
-      return true;
-    if (JSON.stringify(goals) !== JSON.stringify(user.goals ?? [])) return true;
-    if (
-      JSON.stringify(mentorTopics) !==
-      JSON.stringify(user.mentorTopics ?? [])
-    )
-      return true;
-    if (JSON.stringify(links) !== JSON.stringify(user.links ?? [])) return true;
-    if (
-      JSON.stringify(tracks) !== JSON.stringify(user.favoriteTracks ?? [])
-    )
-      return true;
-    if ((badgeEquipped || null) !== (user.badgeEquipped || null)) return true;
+    if (FORUM_FEATURES.profileExtras) {
+      if (JSON.stringify(interests) !== JSON.stringify(user.interests ?? []))
+        return true;
+      if (JSON.stringify(goals) !== JSON.stringify(user.goals ?? [])) return true;
+      if (JSON.stringify(links) !== JSON.stringify(user.links ?? [])) return true;
+      if (
+        JSON.stringify(tracks) !== JSON.stringify(user.favoriteTracks ?? [])
+      )
+        return true;
+      if ((badgeEquipped || null) !== (user.badgeEquipped || null)) return true;
+    }
     return false;
   }, [
     user,
-    changePassword,
-    password,
-    name,
-    username,
-    email,
     bio,
     avatarUrl,
     bannerUrl,
     badgeEquipped,
     bannerFit,
-    seekingMentorship,
-    offeringMentorship,
     interests,
     goals,
-    mentorTopics,
     links,
     tracks,
   ]);
@@ -645,7 +569,7 @@ export default function ProfilePage() {
             Perfil
           </h1>
           <p className="mt-2 text-base text-neutral-600">
-            Personalize banner, foto e dados da conta.
+            Altere a foto e o banner do seu perfil.
           </p>
         </div>
         <Link href={`/app/u/${user.id}`}>
@@ -657,8 +581,8 @@ export default function ProfilePage() {
       </div>
 
       {/* Preview */}
-      <div className="mb-6 rounded-2xl border border-neutral-200/90 bg-white shadow-[0_1px_3px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.08)]">
-        <div className="relative h-36 overflow-hidden rounded-t-2xl bg-neutral-200 sm:h-44">
+      <div className="organic-surface mb-6">
+        <div className="organic-profile-cover relative h-36 overflow-hidden sm:h-44">
           {bannerUrl ? (
             <BannerImage src={bannerUrl} fit={bannerFit} />
           ) : (
@@ -762,7 +686,7 @@ export default function ProfilePage() {
 
           <div className="mt-2 sm:mt-3">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="inline-flex items-center gap-1.5 text-[1.375rem] font-semibold tracking-tight text-[#1f1f1f]">
+              <p className="inline-flex items-center gap-1.5 font-display text-[1.375rem] font-semibold tracking-tight text-[#1f1f1f]">
                 {user.name}
                 {user.isVerified && <VerifiedBadge size={18} />}
               </p>
@@ -776,7 +700,7 @@ export default function ProfilePage() {
               )}
             </div>
             <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-neutral-400">
-              <span>@{displayUsername({ username, email: user.email })}</span>
+              <span>@{displayUsername(user)}</span>
               <ProfileEmblem id={badgeEquipped} size={22} />
             </p>
             <p className="mt-1 text-[12px] text-neutral-400">
@@ -849,75 +773,14 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {!user.isVip && (
-        <Link
-          href="/pricing"
-          className="mb-6 flex items-center justify-between rounded-2xl border-2 border-neutral-200 bg-white p-4 transition-colors hover:border-[#1f1f1f]"
-        >
-          <div>
-            <p className="text-sm font-semibold text-[#1f1f1f]">
-              Desbloqueie o Plano VIP
-            </p>
-            <p className="text-xs text-neutral-500">
-              Vídeos, materiais e salas exclusivas
-            </p>
-          </div>
-          <CrownSimple size={18} weight="fill" />
-        </Link>
-      )}
-
       <form
         id="profile-edit-form"
         onSubmit={onSave}
         autoComplete="off"
         className="space-y-3"
       >
-        <p className="px-0.5 text-[11px] font-medium uppercase tracking-[0.08em] text-neutral-400">
-          Configurações do perfil
-        </p>
-
-        {/* ── Conta ─────────────────────────────────────────── */}
-        <ProfileSection
-          title="Conta"
-          description="Nome público, @ e e-mail de login"
-          defaultOpen
-        >
-          <Input
-            label="Nome"
-            name="profile-name"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <Input
-            label="Nome de usuário (@)"
-            name="profile-username"
-            autoComplete="username"
-            spellCheck={false}
-            value={username}
-            onChange={(e) =>
-              setUsername(
-                e.target.value
-                  .replace(/^@+/, "")
-                  .toLowerCase()
-                  .replace(/[^a-z0-9_]/g, "")
-              )
-            }
-            placeholder="seunome"
-            required
-          />
-          <Input
-            label="E-mail de cadastro"
-            type="email"
-            name="profile-email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </ProfileSection>
-
+        {FORUM_FEATURES.profileExtras && (
+          <>
         {/* ── Personalização ────────────────────────────────── */}
         <ProfileSection
           title="Personalização"
@@ -1034,18 +897,6 @@ export default function ProfilePage() {
             </Button>
           </div>
 
-          {!user?.isVip && links.length >= 1 && (
-            <p className="mt-2 text-[11px] text-neutral-500">
-              Quer mais links?{" "}
-              <Link
-                href="/pricing"
-                className="font-semibold text-[#1f1f1f] underline underline-offset-2"
-              >
-                Assine o VIP
-              </Link>
-            </p>
-          )}
-
           {links.length > 0 && (
             <ul className="mt-3 space-y-2">
               {links.map((l) => (
@@ -1093,11 +944,7 @@ export default function ProfilePage() {
                   {tracks.length}/{trackLimit}
                 </span>
               ) : (
-                <Link href="/pricing">
-                  <Button type="button" size="sm" variant="outline">
-                    Obter VIP
-                  </Button>
-                </Link>
+                <span className="text-[11px] font-medium text-neutral-500">Exclusivo VIP</span>
               )}
             </div>
 
@@ -1172,7 +1019,7 @@ export default function ProfilePage() {
                   </Button>
                 </div>
                 <p className="mt-2 text-[11px] text-neutral-400">
-                  Cole o link — buscamos automaticamente o nome da faixa e do
+                  Cole o link. Buscamos automaticamente o nome da faixa e do
                   artista, e liberamos o player no perfil.
                 </p>
 
@@ -1259,7 +1106,7 @@ export default function ProfilePage() {
             />
           </div>
 
-          <div className="border-t border-neutral-100 pt-4 dark:border-zinc-800">
+          <div className="border-t forum-hairline pt-4">
             <div className="mb-3 flex items-end justify-between gap-2">
               <p className="text-[13px] font-semibold tracking-tight text-[#1f1f1f] dark:text-zinc-100">
                 Objetivos
@@ -1317,174 +1164,12 @@ export default function ProfilePage() {
             )}
           </div>
         </ProfileSection>
+          </>
+        )}
 
-        {/* ── Mentoria ──────────────────────────────────────── */}
-        <ProfileSection
-          title="Mentoria"
-          description="Buscar ou oferecer mentoria na comunidade"
-        >
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200/80 bg-white px-3.5 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.02)] transition-colors hover:border-neutral-300 dark:border-zinc-700 dark:bg-zinc-900">
-            <input
-              type="checkbox"
-              checked={seekingMentorship}
-              onChange={(e) => setSeekingMentorship(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#1f1f1f]"
-            />
-            <span className="text-sm text-neutral-700 dark:text-zinc-300">
-              Estou buscando mentoria
-            </span>
-          </label>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200/80 bg-white px-3.5 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.02)] transition-colors hover:border-neutral-300 dark:border-zinc-700 dark:bg-zinc-900">
-            <input
-              type="checkbox"
-              checked={offeringMentorship}
-              onChange={(e) => setOfferingMentorship(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#1f1f1f]"
-            />
-            <span className="text-sm text-neutral-700 dark:text-zinc-300">
-              Ofereço mentoria para outros membros
-            </span>
-          </label>
-
-          {offeringMentorship && (
-            <div className="space-y-3 rounded-xl border border-neutral-200/80 bg-neutral-50/60 p-3.5 dark:border-zinc-700 dark:bg-zinc-900/50">
-              <div>
-                <p className="text-[12px] font-semibold text-[#1f1f1f] dark:text-zinc-100">
-                  Temas em que você mentoraria
-                </p>
-                <p className="mt-0.5 text-[11px] text-neutral-500">
-                  Selecione da lista ou adicione um nicho personalizado
-                </p>
-              </div>
-              <TagChips
-                tags={INTEREST_OPTIONS}
-                selected={mentorTopics.filter((t) =>
-                  INTEREST_OPTIONS.some(
-                    (o) => o.toLowerCase() === t.toLowerCase()
-                  )
-                )}
-                onToggle={toggleMentorTopic}
-              />
-              {mentorTopics.filter(
-                (t) =>
-                  !INTEREST_OPTIONS.some(
-                    (o) => o.toLowerCase() === t.toLowerCase()
-                  )
-              ).length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {mentorTopics
-                    .filter(
-                      (t) =>
-                        !INTEREST_OPTIONS.some(
-                          (o) => o.toLowerCase() === t.toLowerCase()
-                        )
-                    )
-                    .map((t) => (
-                      <span
-                        key={t}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1f1f1f] px-3 py-1.5 text-xs font-semibold text-white"
-                      >
-                        {t}
-                        <button
-                          type="button"
-                          onClick={() => toggleMentorTopic(t)}
-                          className="rounded-full p-0.5 hover:bg-white/20"
-                          aria-label={`Remover ${t}`}
-                        >
-                          <X size={12} weight="bold" />
-                        </button>
-                      </span>
-                    ))}
-                </div>
-              )}
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Nicho personalizado (ex.: Funis de iGaming)"
-                  value={customMentorTopic}
-                  onChange={(e) => setCustomMentorTopic(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addMentorTopic(customMentorTopic);
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => addMentorTopic(customMentorTopic)}
-                  disabled={!customMentorTopic.trim()}
-                  aria-label="Adicionar tema de mentoria"
-                >
-                  <Plus size={18} weight="bold" />
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <Link
-            href="/app/mentorship"
-            className="inline-flex text-xs font-semibold text-[#1f1f1f] underline underline-offset-2 transition-opacity hover:opacity-70 dark:text-zinc-200"
-          >
-            Ver matches de mentoria
-          </Link>
-        </ProfileSection>
-
-        {/* ── Segurança ───────────────────────────────────────
-            Senha isolada: type=password no form era autofillado e o
-            Supabase recusava “same password”, abortando foto/GIF. */}
-        <ProfileSection
-          title="Segurança"
-          description="Senha da conta e sessão"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-neutral-50/60 px-3.5 py-3 dark:border-zinc-700 dark:bg-zinc-900/40">
-            <div>
-              <p className="text-[13px] font-semibold text-[#1f1f1f] dark:text-zinc-100">
-                Senha
-              </p>
-              <p className="mt-0.5 text-[12px] text-neutral-500">
-                Altere apenas se quiser trocar a senha de acesso
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setChangePassword((v) => !v);
-                setPassword("");
-              }}
-            >
-              {changePassword ? "Cancelar" : "Alterar senha"}
-            </Button>
-          </div>
-          {changePassword && (
-            <Input
-              label="Nova senha"
-              type="password"
-              name="nullysh-new-password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mínimo 6 caracteres"
-            />
-          )}
-          <div className="border-t border-neutral-100 pt-4 dark:border-zinc-800">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                logout();
-                router.push("/");
-              }}
-              className="text-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-            >
-              Sair da conta
-            </Button>
-          </div>
-        </ProfileSection>
       </form>
+
+      <ProfileActivity key={user.id} profileId={user.id} viewerId={user.id} />
 
       {/* Menu compacto no topo — discreto, segue o scroll até salvar */}
       {showStickySave && (

@@ -27,6 +27,7 @@ import {
   WaveSine,
 } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
+import { LOCAL_DEV_MODE } from "@/lib/supabase/config";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -91,7 +92,7 @@ export default function NullainAgentPage() {
         </h1>
         <p className="mt-2 max-w-[55ch] text-balance text-[15px] leading-relaxed text-neutral-500 dark:text-zinc-400">
           Copiloto operacional do Nullysh Forum. Planejamento, diagnósticos e
-          automação em tempo real — reservado à equipe administrativa.
+          automação em tempo real. Acesso reservado à equipe administrativa.
         </p>
       </header>
 
@@ -101,7 +102,7 @@ export default function NullainAgentPage() {
         <div className="relative aspect-[16/9] w-full bg-[#0b0b0b] sm:aspect-[2/1] md:aspect-[21/9]">
           <Image
             src="/brand/nullain/banner.png"
-            alt="Nullain Agent — banner da identidade visual"
+            alt="Banner do Nullain Agent"
             fill
             sizes="(max-width: 1024px) 100vw, 1024px"
             className={cn(
@@ -173,11 +174,11 @@ export default function NullainAgentPage() {
                 {NULLAIN_AGENT_LABEL}
               </h2>
               <p className="mt-1 text-[14px] leading-relaxed text-neutral-500 dark:text-zinc-400">
-                Agente autônomo · Sessão staff autenticada
+                {LOCAL_DEV_MODE ? "Prévia local. O agente externo não é conectado." : "Agente autônomo · Sessão staff autenticada"}
               </p>
             </div>
 
-            {isAdmin ? (
+            {isAdmin && !LOCAL_DEV_MODE ? (
               <a
                 href={NULLAIN_AGENT_URL}
                 target="_blank"

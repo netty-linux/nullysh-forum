@@ -1,5 +1,8 @@
+"use client";
+
 import { isEmailAllowed } from "@/lib/access-control";
 import { useAuthStore } from "@/lib/auth-store";
+import { LOCAL_DEV_MODE } from "@/lib/supabase/config";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,7 +14,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const logout = useAuthStore((s) => s.logout);
 
-  const allowed = user ? isEmailAllowed(user.email) : false;
+  const allowed = !!user && (LOCAL_DEV_MODE || isEmailAllowed(user.email));
 
   useEffect(() => {
     if (hydrated && !user) {

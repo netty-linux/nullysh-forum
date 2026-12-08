@@ -198,7 +198,7 @@ export function StoriesTray({ user, mode = "feed", className }: Props) {
           <p className="px-1 py-4 text-sm text-neutral-400">
             {mode === "popular"
               ? "Nenhum story popular no momento."
-              : "Siga pessoas para ver stories aqui — ou publique o seu."}
+              : "Siga pessoas para ver stories aqui ou publique o seu."}
           </p>
         )}
       </div>

@@ -149,7 +149,7 @@ export function EmblemPicker({
                       }}
                       title={
                         has
-                          ? `${item.name} — ${item.description}`
+                          ? `${item.name}: ${item.description}`
                           : `Bloqueado: ${item.description}`
                       }
                       className={cn(

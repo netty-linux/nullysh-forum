@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Header marketing (landing / pricing):
+ * Header marketing (landing):
  * - Sem sessão → CTA "Entrar no Forum"
  * - Com sessão → Avatar + dropdown (conta, ir ao feed, sair)
  */
@@ -18,8 +18,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 const links = [
   { href: "/#recursos", label: "Recursos" },
-  { href: "/#assuntos", label: "Assuntos" },
-  { href: "/pricing", label: "VIP" },
 ];
 
 function AccountMenu({
@@ -142,7 +140,7 @@ export function MarketingHeader() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/90 backdrop-blur-xl">
+    <header className="organic-header sticky top-0 z-40 border-b backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Logo />
         <nav className="hidden items-center gap-8 md:flex">

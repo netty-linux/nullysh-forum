@@ -36,9 +36,7 @@ export function ProfileSection({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-2xl border border-neutral-200/90 bg-white",
-        "shadow-[0_1px_2px_rgb(0_0_0/0.03)]",
-        "dark:border-zinc-800 dark:bg-[#141414]",
+        "organic-surface overflow-hidden",
         className
       )}
     >
@@ -84,7 +82,7 @@ export function ProfileSection({
         aria-labelledby={headerId}
         hidden={!open}
         className={cn(
-          "border-t border-neutral-100 dark:border-zinc-800",
+          "border-t forum-hairline",
           open && "block"
         )}
       >

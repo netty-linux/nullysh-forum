@@ -1,10 +1,7 @@
 "use client";
 
-import { useCommunityStore } from "@/lib/community-store";
-import { normalizeHashtag } from "@/lib/community-hashtags";
 import { useEmojiStore } from "@/lib/emoji-store";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
 import { useMemo } from "react";
 
 const SHORTCODE_RE = /:([a-zA-Z0-9_]{2,32}):/g;
@@ -12,7 +9,7 @@ const SHORTCODE_RE = /:([a-zA-Z0-9_]{2,32}):/g;
 const TOKEN_RE = /#([a-zA-Z0-9_]{2,32})|:([a-zA-Z0-9_]{2,32}):/g;
 
 /**
- * Renderiza texto com shortcodes :emoji: e #hashtags de comunidade.
+ * Renderiza shortcodes :emoji: e destaca hashtags como texto.
  */
 export function RichText({
   text,
@@ -24,7 +21,6 @@ export function RichText({
   emojiSize?: number;
 }) {
   const emojis = useEmojiStore((s) => s.emojis);
-  const communities = useCommunityStore((s) => s.communities);
 
   const emojiMap = useMemo(() => {
     const m = new Map<string, string>();
@@ -33,14 +29,6 @@ export function RichText({
     }
     return m;
   }, [emojis]);
-
-  const communityByTag = useMemo(() => {
-    const m = new Map<string, { slug: string; name: string }>();
-    for (const c of communities) {
-      m.set(normalizeHashtag(c.hashtag), { slug: c.slug, name: c.name });
-    }
-    return m;
-  }, [communities]);
 
   const nodes = useMemo(() => {
     const parts: React.ReactNode[] = [];
@@ -58,30 +46,14 @@ export function RichText({
 
       if (match[1]) {
         // #hashtag
-        const tag = match[1].toLowerCase();
-        const community = communityByTag.get(tag);
-        if (community) {
-          parts.push(
-            <Link
-              key={`h-${i++}`}
-              href={`/app/communities/${community.slug}`}
-              className="font-semibold text-sky-600 hover:underline dark:text-sky-400"
-              title={community.name}
-              onClick={(e) => e.stopPropagation()}
-            >
-              #{tag}
-            </Link>
-          );
-        } else {
-          parts.push(
-            <span
-              key={`h-${i++}`}
-              className="font-medium text-sky-600/80 dark:text-sky-400/80"
-            >
-              #{tag}
-            </span>
-          );
-        }
+        parts.push(
+          <span
+            key={`h-${i++}`}
+            className="font-medium text-sky-600/80 dark:text-sky-400/80"
+          >
+            {match[0]}
+          </span>
+        );
       } else if (match[2]) {
         // :emoji:
         const name = match[2];
@@ -111,7 +83,7 @@ export function RichText({
       parts.push(<span key={`t-${i++}`}>{text.slice(last)}</span>);
     }
     return parts;
-  }, [text, emojiMap, communityByTag, emojiSize]);
+  }, [text, emojiMap, emojiSize]);
 
   // silence unused SHORTCODE_RE (kept for clarity / future)
   void SHORTCODE_RE;

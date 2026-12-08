@@ -8,7 +8,19 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSupabaseFromRequest } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
+const USER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export async function POST(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  if (req.headers.get("sec-fetch-site") === "cross-site" ||
+      (origin !== null && origin !== req.nextUrl.origin)) {
+    return NextResponse.json({ error: "Origem não autorizada" }, { status: 403 });
+  }
+  const contentType = req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return NextResponse.json({ error: "Envie application/json" }, { status: 415 });
+  }
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Supabase não configurado" }, { status: 503 });
   }
@@ -18,70 +30,77 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) {
     return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
   }
 
-  const { data: me } = await supabase
+  const { data: me, error: profileError } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role,account_status")
     .eq("id", user.id)
     .maybeSingle();
 
-  if ((me as { role?: string } | null)?.role !== "admin") {
-    return NextResponse.json({ error: "Acesso admin" }, { status: 403 });
+  if (profileError || me?.role !== "admin" || me?.account_status !== "active") {
+    return NextResponse.json({ error: "Acesso reservado a admins ativos" }, { status: 403 });
   }
 
-  const body = await req.json().catch(() => ({}));
-  const targetUserId = String(body.userId || "").trim();
-  const status = String(body.status || "").toLowerCase();
-  const reason = body.reason ? String(body.reason) : undefined;
-
-  if (!targetUserId) {
-    return NextResponse.json({ error: "userId obrigatório" }, { status: 400 });
+  const body: unknown = await req.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Corpo inválido" }, { status: 400 });
   }
-  if (!["active", "suspended", "banned"].includes(status)) {
+  const { userId, status, reason: rawReason } = body as Record<string, unknown>;
+  if (typeof userId !== "string" || !USER_ID.test(userId.trim())) {
+    return NextResponse.json({ error: "userId inválido" }, { status: 400 });
+  }
+  if (status !== "active" && status !== "suspended" && status !== "banned") {
     return NextResponse.json(
       { error: "status: active | suspended | banned" },
       { status: 400 }
     );
   }
+  if (rawReason != null && (typeof rawReason !== "string" || rawReason.length > 500)) {
+    return NextResponse.json({ error: "Motivo inválido (máximo de 500 caracteres)" }, { status: 400 });
+  }
+  const targetUserId = userId.trim();
+  const reason = typeof rawReason === "string" ? rawReason.trim() || undefined : undefined;
 
-  const { error: upErr } = await supabase
+  const { data: updated, error: updateError } = await supabase
     .from("profiles")
     .update({
       account_status: status,
-      status_reason: reason || null,
+      status_reason: reason ?? null,
       status_updated_at: new Date().toISOString(),
     })
-    .eq("id", targetUserId);
+    .eq("id", targetUserId)
+    .select("id")
+    .maybeSingle();
 
-  if (upErr) {
-    // Coluna pode não existir até migration — ainda notifica Pay
-    console.warn("[account-status] profiles update", upErr.message);
+  if (updateError) {
+    return NextResponse.json({ error: "Não foi possível atualizar a conta" }, { status: 503 });
+  }
+  if (!updated) {
+    return NextResponse.json({ error: "Conta não encontrada ou indisponível" }, { status: 404 });
   }
 
   const pay = await notifyPayUserStatus({
-    forumUserId: targetUserId,
-    status: status as "active" | "suspended" | "banned",
+    forumUserId: updated.id,
+    status,
     reason,
-  });
+  }).catch(() => ({ ok: false }));
 
   logSecurityEvent("account_status_changed", {
     adminId: user.id,
-    targetUserId,
+    targetUserId: updated.id,
     status,
-    profileUpdated: !upErr,
+    profileUpdated: true,
     payNotified: pay.ok,
   });
 
   return NextResponse.json({
     ok: true,
-    profileUpdated: !upErr,
+    profileUpdated: true,
     payNotified: pay.ok,
-    payError: pay.error || null,
+    payError: pay.ok ? null : "Falha ao sincronizar com Nullysh Pay",
   });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { FORUM_FEATURES } from "@/lib/forum-features";
 import { BlockUserModal } from "@/components/block-user-modal";
 import {
   FollowListModal,
@@ -7,7 +8,7 @@ import {
 } from "@/components/follow-list-modal";
 import { BannerImage } from "@/components/gif-banner-editor";
 import { MusicTrackPlayer } from "@/components/music-track-player";
-import { PostCard } from "@/components/post-card";
+import { isProfileRepost, ProfileActivity } from "@/components/profile-activity";
 import { ProfileEmblem } from "@/components/profile-emblem";
 import { ProfileLinkIcon } from "@/components/profile-link-icon";
 import { RichText } from "@/components/rich-text";
@@ -30,7 +31,6 @@ import {
   ArrowLeft,
   ChatCircle,
   CrownSimple,
-  GridFour,
   Headphones,
   PencilSimple,
   Prohibit,
@@ -40,8 +40,6 @@ import {
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-
-type Tab = "posts" | "about";
 
 export default function PublicProfilePage() {
   const params = useParams();
@@ -58,7 +56,6 @@ export default function PublicProfilePage() {
   const follow = useSocialStore((s) => s.follow);
   const unfollow = useSocialStore((s) => s.unfollow);
   const isFollowing = useSocialStore((s) => s.isFollowing);
-  const [tab, setTab] = useState<Tab>("posts");
   const [blockError, setBlockError] = useState("");
   const [followError, setFollowError] = useState("");
   const [blockModalOpen, setBlockModalOpen] = useState(false);
@@ -84,58 +81,10 @@ export default function PublicProfilePage() {
   // re-render quando blocks muda
   void blocks;
 
-  const allReposts = useForumStore((s) => s.reposts);
-
-  const userPosts = useMemo(
-    () =>
-      posts
-        .filter((p) => p.authorId === id)
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        ),
+  const publicationCount = useMemo(
+    () => new Set(posts.filter((post) => post.authorId === id && !isProfileRepost(post)).map((post) => post.id)).size,
     [posts, id]
   );
-
-  /** Timeline: posts próprios + reposts deste perfil */
-  type ProfileFeedItem =
-    | { kind: "post"; post: (typeof posts)[0]; sortAt: string; key: string }
-    | {
-        kind: "repost";
-        post: (typeof posts)[0];
-        sortAt: string;
-        key: string;
-        repostMeta: { userId: string; userName: string; createdAt: string };
-      };
-
-  const timeline = useMemo(() => {
-    const items: ProfileFeedItem[] = userPosts.map((p) => ({
-      kind: "post" as const,
-      post: p,
-      sortAt: p.createdAt,
-      key: `p-${p.id}`,
-    }));
-    for (const r of allReposts.filter((x) => x.userId === id)) {
-      const original = posts.find((p) => p.id === r.postId);
-      if (!original) continue;
-      items.push({
-        kind: "repost",
-        post: original,
-        sortAt: r.createdAt,
-        key: `r-${r.id}`,
-        repostMeta: {
-          userId: r.userId,
-          userName: r.userName,
-          createdAt: r.createdAt,
-        },
-      });
-    }
-    items.sort(
-      (a, b) =>
-        new Date(b.sortAt).getTime() - new Date(a.sortAt).getTime()
-    );
-    return items;
-  }, [userPosts, allReposts, posts, id]);
 
   const equippedEmblem = useMemo(() => {
     if (!profile) return null;
@@ -365,12 +314,14 @@ export default function PublicProfilePage() {
                     </>
                   )}
                 </Button>
-                <Link href={`/app/chat?dm=${encodeURIComponent(id)}`}>
-                  <Button variant="outline" size="sm">
-                    <ChatCircle size={14} weight="bold" />
-                    Mensagem
-                  </Button>
-                </Link>
+                {FORUM_FEATURES.chat && (
+                  <Link href={`/app/chat?dm=${encodeURIComponent(id)}`}>
+                    <Button variant="outline" size="sm">
+                      <ChatCircle size={14} weight="bold" />
+                      Mensagem
+                    </Button>
+                  </Link>
+                )}
               </div>
             )}
             {isOwn && (
@@ -489,22 +440,14 @@ export default function PublicProfilePage() {
                     </ul>
                   </div>
                 )}
-                <div className="flex flex-wrap gap-2">
-                  {profile.seekingMentorship && (
-                    <Badge variant="outline">Busca mentoria</Badge>
-                  )}
-                  {profile.offeringMentorship && (
-                    <Badge variant="vip">Oferece mentoria</Badge>
-                  )}
-                </div>
               </div>
             )}
 
             {/* Stats — estilo Instagram (clique em seguidores/seguindo abre modal) */}
-            <div className="mt-5 flex items-center gap-0 divide-x divide-neutral-200 border-t border-neutral-100 pt-4 text-center dark:divide-zinc-700 dark:border-zinc-800">
+            <div className="mt-5 flex items-center gap-0 divide-x divide-[var(--forum-hairline)] border-t forum-hairline pt-4 text-center">
               <div className="flex-1 px-2">
                 <p className="text-base font-semibold tabular-nums tracking-tight text-[#1f1f1f] dark:text-zinc-50">
-                  {userPosts.length}
+                  {publicationCount}
                 </p>
                 <p className="mt-0.5 text-[11px] font-medium text-neutral-400">
                   publicações
@@ -546,66 +489,9 @@ export default function PublicProfilePage() {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="mt-5 flex border-t border-neutral-100">
-          <button
-            type="button"
-            onClick={() => setTab("posts")}
-            className={
-              tab === "posts"
-                ? "pressable flex flex-1 items-center justify-center gap-2 border-b-2 border-[#1f1f1f] py-3.5 text-[13px] font-semibold text-[#1f1f1f] transition-colors"
-                : "pressable flex flex-1 items-center justify-center gap-2 border-b-2 border-transparent py-3.5 text-[13px] font-medium text-neutral-400 transition-colors hover:text-neutral-600"
-            }
-          >
-            <GridFour size={15} weight={tab === "posts" ? "fill" : "regular"} />
-            Publicações
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("about")}
-            className={
-              tab === "about"
-                ? "pressable flex flex-1 items-center justify-center gap-2 border-b-2 border-[#1f1f1f] py-3.5 text-[13px] font-semibold text-[#1f1f1f] transition-colors"
-                : "pressable flex flex-1 items-center justify-center gap-2 border-b-2 border-transparent py-3.5 text-[13px] font-medium text-neutral-400 transition-colors hover:text-neutral-600"
-            }
-          >
-            Sobre
-          </button>
-        </div>
       </article>
 
-      {/* Content */}
-      <div className="mt-5">
-        {tab === "posts" && (
-          <div className="space-y-3">
-            {timeline.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-neutral-300 bg-white/80 px-6 py-14 text-center">
-                <p className="text-sm font-medium text-neutral-600">
-                  Nenhuma publicação ainda
-                </p>
-                {isOwn && (
-                  <Link href="/app" className="mt-4 inline-block">
-                    <Button size="sm">Publicar no feed</Button>
-                  </Link>
-                )}
-              </div>
-            ) : (
-              timeline.map((item) =>
-                item.kind === "repost" ? (
-                  <PostCard
-                    key={item.key}
-                    post={item.post}
-                    repostMeta={item.repostMeta}
-                  />
-                ) : (
-                  <PostCard key={item.key} post={item.post} />
-                )
-              )
-            )}
-          </div>
-        )}
-
-        {tab === "about" && (
+      <ProfileActivity key={id} profileId={id} viewerId={me?.id} about={
           <div className="rounded-2xl border border-neutral-200/90 bg-white p-6 shadow-[0_1px_3px_rgb(0_0_0/0.04)]">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
               Sobre
@@ -691,8 +577,7 @@ export default function PublicProfilePage() {
               )}
             </dl>
           </div>
-        )}
-      </div>
+      } />
 
       <FollowListModal
         open={followListOpen}

@@ -36,6 +36,8 @@ export type ProfileRow = {
 };
 
 export type PostRow = {
+  quoted_post_id?: string | null;
+  quoted_comment_id?: string | null;
   id: string;
   author_id: string;
   author_name: string;

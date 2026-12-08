@@ -1,0 +1,23 @@
+.spinner {
+  inline-size: 22px;
+  block-size: 22px;
+  flex: 0 0 auto;
+  border: 2px solid #ffffff42;
+  border-block-start-color: #fff;
+  border-inline-end-color: #fff;
+  border-radius: 50%;
+  animation: spin 760ms linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes breathe {
+  from { opacity: 0.58; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: breathe 850ms ease-in-out infinite alternate; }
+}

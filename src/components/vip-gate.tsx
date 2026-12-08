@@ -21,7 +21,7 @@ function selectIsLoggedIn(s: { currentUserId: string | null }): boolean {
 export function VipGate({
   children,
   title = "Conteúdo exclusivo VIP",
-  description = "Assine o Plano VIP para liberar este conteúdo, assuntos e materiais.",
+  description = "Este conteúdo é reservado aos membros VIP.",
   blur = true,
 }: {
   children?: React.ReactNode;
@@ -59,12 +59,6 @@ export function VipGate({
             {description}
           </p>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <Link href="/pricing">
-              <Button className="w-full sm:w-auto">
-                <CrownSimple size={15} weight="fill" aria-hidden />
-                Assinar VIP
-              </Button>
-            </Link>
             {!isLoggedIn && (
               <Link href="/login">
                 <Button variant="outline" className="w-full sm:w-auto">

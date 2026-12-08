@@ -33,4 +33,4 @@ A suíte local executa com npm test --prefix tests/neon-sandbox. O workflow de P
 - RUBY publicou “Teste Neon QA 0812 — publicação de homologação entre duas contas.” e ANARKOM visualizou o post, curtiu e comentou.
 - RUBY recebeu notificações de curtida e comentário. O post salvo por ANARKOM apareceu somente nos Salvos dessa conta.
 - Ao sair da conta ANARKOM pelo botão Sair, a janela anônima retornou ao login e RUBY continuou autenticada.
-- Os nove testes locais do Neon e o build do Worker passaram. O workflow de PR registra o resultado dos testes e do build de homologação nos checks do GitHub.
+- Os nove testes locais do Neon e o build do Worker passaram. O workflow de PR está configurado no workspace e ainda não foi executado no GitHub.

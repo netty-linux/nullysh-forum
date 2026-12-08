@@ -26,7 +26,7 @@ export function ProfileEmblem({
     <img
       src={`${def.src}?v=4`}
       alt={def.name}
-      title={showTitle ? `${def.name} — ${def.description}` : undefined}
+      title={showTitle ? `${def.name}: ${def.description}` : undefined}
       width={size}
       height={size}
       className={cn(
