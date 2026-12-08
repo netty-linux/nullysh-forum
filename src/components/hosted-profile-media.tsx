@@ -26,7 +26,7 @@ export function HostedProfileMedia({ avatar, banner }: { avatar: string | null; 
     try {
       const response = await fetch("/api/neon-preview/account/media/" + kind, {
         method: "POST",
-        headers: file ? { "Content-Type": file.type } : undefined,
+        headers: file ? { "Content-Type": file.type } : { "X-Nullysh-Media-Action": "remove" },
         body: file,
       });
       if (!response.ok) throw new Error();

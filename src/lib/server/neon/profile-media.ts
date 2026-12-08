@@ -23,12 +23,14 @@ export async function readProfileMedia(pool: Pool, viewerId: string, targetId: s
 }
 
 export async function writeProfileMedia(pool: Pool, id: string, kind: string, request: Request) {
-  if (!request.body) {
+  // Workers can expose an empty stream even when fetch sends no body.
+  if (request.headers.get("X-Nullysh-Media-Action") === "remove") {
     await pool.query("DELETE FROM sandbox_feed.profile_media WHERE profile_id = $1 AND kind = $2", [id, kind]);
     return 204;
   }
   const mime = request.headers.get("content-type") ?? "";
   if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return 415;
+  if (!request.body) return 415;
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
