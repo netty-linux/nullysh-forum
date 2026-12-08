@@ -28,7 +28,7 @@ const geistMono = localFont({
   variable: "--font-geist-mono",
   display: "swap",
   weight: "100 900",
-  adjustFontFallback: "Courier New",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
