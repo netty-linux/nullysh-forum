@@ -152,10 +152,11 @@ export function AppDock({ hostedUser }: { hostedUser?: UserPublic } = {}) {
   const links = [
     ...(FORUM_FEATURES.chat ? [{ href: "/app/chat", label: "Bate-papo", Icon: ChatsCircle }] : []),
     { href: "/app/populares", label: "Explorar", Icon: MagnifyingGlass },
-    ...(hostedUser || FORUM_FEATURES.savedPosts ? [{ href: "/app/saved", label: "Salvos", Icon: BookmarkSimple }] : []),
+    ...(FORUM_FEATURES.savedPosts ? [{ href: "/app/saved", label: "Salvos", Icon: BookmarkSimple }] : []),
   ];
   const themeLabel = theme === "light" ? "Ativar tema escuro" : "Ativar tema claro";
   const activeRoute = (href: string) => pathname === href || (href !== "/app" && pathname.startsWith(href + "/"));
+  const profileActive = activeRoute("/app/profile") || Boolean(hostedUser && pathname === "/app/u/" + hostedUser.id);
 
   return (
     <div className={styles.anchor} id={dockId} data-forum-dock data-dock-menu-open={accountOpen || undefined} data-dock-motion={motionEnabled ? "on" : "off"} data-state={minimized ? "minimized" : "expanded"}>
@@ -191,9 +192,9 @@ export function AppDock({ hostedUser }: { hostedUser?: UserPublic } = {}) {
                   <Plus size={25} weight="bold" aria-hidden />
                 </button>
               </DockItem>
-              <DockItem label="Perfil" active={activeRoute("/app/profile")}>
-                <Link href="/app/profile" prefetch={false} aria-label="Perfil" aria-current={activeRoute("/app/profile") ? "page" : undefined} className={styles.control}>
-                  <UserCircle size={24} weight={activeRoute("/app/profile") ? "fill" : "regular"} aria-hidden />
+              <DockItem label="Perfil" active={profileActive}>
+                <Link href="/app/profile" prefetch={false} aria-label="Perfil" aria-current={profileActive ? "page" : undefined} className={styles.control}>
+                  <UserCircle size={24} weight={profileActive ? "fill" : "regular"} aria-hidden />
                 </Link>
               </DockItem>
               <DockDivider className={styles.divider} />
