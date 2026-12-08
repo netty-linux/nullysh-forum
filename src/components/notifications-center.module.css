@@ -131,8 +131,14 @@
   border-radius: 2px 2px 0 0;
 }
 @media (max-width: 350px) {
-  .filter { margin-inline: 6px; gap: 1px; }
-  .filter button { padding-inline: 0; font-size: 11px; }
+  .filter {
+    margin-inline: var(--space-2);
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    column-gap: var(--space-3);
+    row-gap: 0;
+  }
+  .filter button { padding-inline: 0; font-size: var(--text-13); }
 }
 
 .list {
