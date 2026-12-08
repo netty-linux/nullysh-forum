@@ -101,18 +101,20 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
             </p>
           )}
           <span className="sr-only" role="status">{published ? "Publicação enviada." : ""}</span>
-          <div className="relative flex flex-wrap items-center justify-between gap-[var(--space-2)] border-t forum-hairline pt-[var(--space-3)]">
-            {user && <div className="flex items-center gap-[var(--space-1)]">
-              <ComposerTool glyph="emoji" selected={showEmoji} disabled={publishing} aria-label="Adicionar emoji" aria-expanded={showEmoji} onClick={() => setShowEmoji(!showEmoji)} />
-            </div>}
-            <div className="ml-auto flex items-center gap-[var(--space-3)]">
-            <p id={countId} className="text-[var(--text-13)] tabular-nums text-[var(--text-secondary)]">
-              {postLimit ? `${length}/${postLimit}` : "Sua conta não pode publicar."}
-            </p>
-            <Button type="submit" size="sm" disabled={!canPublish} loading={publishing}>Publicar</Button>
+          {user ? (
+            <NeonPostAttachments disabled={publishing || !postLimit} attachment={attachment} onBusyChange={setMediaBusy}
+              onChange={(value) => { setAttachment(value); key.current = null; setPublished(false); }}
+              emoji={<ComposerTool glyph="emoji" selected={showEmoji} disabled={publishing} aria-label="Adicionar emoji" aria-expanded={showEmoji} onClick={() => setShowEmoji(!showEmoji)} />}
+              publish={<div className="ml-auto flex items-center gap-[var(--space-3)]">
+                <p id={countId} className="text-[var(--text-13)] tabular-nums text-[var(--text-secondary)]">{postLimit ? `${length}/${postLimit}` : "Sua conta não pode publicar."}</p>
+                <Button type="submit" size="sm" disabled={!canPublish} loading={publishing}>Publicar</Button>
+              </div>} />
+          ) : (
+            <div className="flex items-center justify-end gap-[var(--space-3)] border-t forum-hairline pt-[var(--space-3)]">
+              <p id={countId} className="text-[var(--text-13)] tabular-nums text-[var(--text-secondary)]">{postLimit ? `${length}/${postLimit}` : "Sua conta não pode publicar."}</p>
+              <Button type="submit" size="sm" disabled={!canPublish} loading={publishing}>Publicar</Button>
             </div>
-          </div>
-          {user && <NeonPostAttachments disabled={publishing || !postLimit} attachment={attachment} onBusyChange={setMediaBusy} onChange={(value) => { setAttachment(value); key.current = null; setPublished(false); }} />}
+          )}
           {user && <EmojiPicker open={showEmoji} onClose={() => setShowEmoji(false)} isVip={false} unicodeOnly variant="inline"
             onPickCustom={() => {}} onPickUnicode={(emoji) => {
               const input = field.current;
