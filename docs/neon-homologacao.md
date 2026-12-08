@@ -34,3 +34,12 @@ A suíte local executa com npm test --prefix tests/neon-sandbox. O workflow de P
 - RUBY recebeu notificações de curtida e comentário. O post salvo por ANARKOM apareceu somente nos Salvos dessa conta.
 - Ao sair da conta ANARKOM pelo botão Sair, a janela anônima retornou ao login e RUBY continuou autenticada.
 - Os nove testes locais do Neon e o build do Worker passaram. O workflow de PR está configurado no workspace e ainda não foi executado no GitHub.
+
+## Preparação da produção com banco novo
+
+A produção parte de um banco vazio e separado da homologação. O projeto Supabase antigo não está acessível e nenhum histórico será importado. Não use a conexão, os cookies ou os dados de teste da homologação no domínio público.
+
+- O comando `node scripts/migrate-neon.mjs production` prepara o esquema do Better Auth e das funções sociais já implementadas. Use `NEON_PRODUCTION_MIGRATION_URL` para o banco `nullysh_forum_production` com `sslmode=verify-full` e configure `NEON_PRODUCTION_AUTH_SECRET` no ambiente de execução. O script confere o nome do banco também após conectar.
+- O modo de produção do código usa o binding `NEON_PRODUCTION_DB`, os segredos `NEON_PRODUCTION_AUTH_SECRET`, `NEON_PRODUCTION_GOOGLE_ID` e `NEON_PRODUCTION_GOOGLE_SECRET`, e a URL de retorno `https://nullysh.com/api/auth/callback/google`. O domínio www deve redirecionar ao domínio principal antes de iniciar o login.
+- Ative `NULLYSH_NEON_PRODUCTION=1` no build somente depois de integrar Explorar, perfis e configurações ao Neon e validar esses fluxos junto com o feed e os controles de acesso. O feed do Neon atual ainda é o da homologação.
+- Preserve `NULLYSH_DISABLE_R2=1`, o catálogo KV e a integração Telegram. Antes de mesclar, valide duas sessões Google independentes, publicação e interação entre contas, acesso aos salvos da própria conta e o upload e a reprodução de vídeo sem R2.

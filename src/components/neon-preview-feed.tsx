@@ -6,8 +6,8 @@ import { NeonPreviewNotifications, type PreviewNotification } from "@/components
 import { NeonPreviewSignOut } from "@/components/neon-preview-sign-out";
 import { Avatar } from "@/components/ui/avatar";
 import Link from "next/link";
-import { isNeonStaging } from "@/lib/neon-preview";
-import { readStagingFeed } from "@/lib/server/neon/staging";
+import { isHostedNeon } from "@/lib/neon-preview";
+import { readHostedNeonFeed } from "@/lib/server/neon/runtime";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -26,8 +26,8 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
   if (savedOnly) url.searchParams.set("view", "saved");
   if (followingOnly) url.searchParams.set("view", "following");
   if (notificationId !== undefined) url.searchParams.set("notification", notificationId);
-  const staging = isNeonStaging();
-  const result = staging ? await readStagingFeed(requestHeaders, url.searchParams) : null;
+  const staging = isHostedNeon();
+  const result = staging ? await readHostedNeonFeed(requestHeaders, url.searchParams) : null;
   const response = staging ? null : await fetch(url, {
     cache: "no-store",
     headers: {

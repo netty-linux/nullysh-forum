@@ -1,5 +1,5 @@
-import { isNeonStaging } from "@/lib/neon-preview";
-import { noticeId, readStagingFeed, withNeonStaging } from "@/lib/server/neon/staging";
+import { isHostedNeon } from "@/lib/neon-preview";
+import { noticeId, readHostedNeonFeed, withHostedNeon } from "@/lib/server/neon/runtime";
 import { clearNotificationHistory, interactWithPost, markNotificationsRead, publishPost, readNotifications } from "@/lib/server/neon/feed.mjs";
 
 type Context = { params: Promise<{ action: string[] }> };
@@ -35,28 +35,28 @@ async function readBody(request: Request) {
 }
 
 export async function GET(request: Request, { params }: Context) {
-  if (!isNeonStaging()) return json({}, 404);
+  if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
   const query = new URL(request.url).searchParams;
   if (route === "feed") {
-    const result = await readStagingFeed(request.headers, query);
+    const result = await readHostedNeonFeed(request.headers, query);
     return result.status === 200 ? json({ posts: result.feed.posts }) : json({}, result.status);
   }
   if (route !== "notifications") return json({}, 404);
   const filter = query.get("filter") ?? "all";
   if (!["all", "follow", "like", "comment", "unread"].includes(filter)) return json({}, 400);
-  return withNeonStaging(async ({ pool, viewer }) => {
+  return withHostedNeon(async ({ pool, viewer }) => {
     const user = await viewer(request.headers);
     return user ? json(await readNotifications(pool, user.id, filter, true)) : json({}, 401);
   });
 }
 
 export async function POST(request: Request, { params }: Context) {
-  if (!isNeonStaging()) return json({}, 404);
+  if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
   const interaction = /^posts\/([a-z0-9-]{1,80})\/(like|comment|repost|save|follow)$/.exec(route);
   const notification = /^notifications\/([^/]+)\/read$/.exec(route);
-  return withNeonStaging(async ({ pool, origin, viewer }) => {
+  return withHostedNeon(async ({ pool, origin, viewer }) => {
     if (request.headers.get("origin") !== origin) return json({}, 403);
     const user = await viewer(request.headers);
     if (!user) return json({}, 401);
