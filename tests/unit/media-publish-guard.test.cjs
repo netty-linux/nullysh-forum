@@ -41,7 +41,11 @@ test("GIF catalog rejects unrated or non-G items without consulting a proxy", as
   const calls = [];
   const avatar = { fixed_width: { url: "https://media2.giphy.com/media/fake/200w.gif", width: "200", height: "120" } };
   const item = (id, rating, images = avatar) => ({ id, rating, images, title: "synthetic" });
-  const mocks = { "next/server": { NextResponse: { json: (data, options) => ({ data, status: options?.status ?? 200 }) } } };
+  let settings = { GIPHY_API_KEY: "test" };
+  const mocks = {
+    "next/server": { NextResponse: { json: (data, options) => ({ data, status: options?.status ?? 200 }) } },
+    "@/lib/server/hosted-media-settings": { readHostedMediaSettings: async () => settings },
+  };
   const fetch = async (url) => {
     calls.push(url);
     return { ok: true, json: async () => ({ data: [
@@ -59,4 +63,12 @@ test("GIF catalog rejects unrated or non-G items without consulting a proxy", as
   const production = compile("src/app/api/gifs/route.ts", mocks, fetch, { NODE_ENV: "production", GIPHY_API_KEY: "test" });
   assert.equal((await production.GET(req)).status, 503);
   assert.equal(calls.length, 1);
+  settings = { GIPHY_API_KEY: "worker-secret", NULLYSH_ENABLE_GIF_CATALOG: "true" };
+  const enabled = await production.GET(req);
+  assert.equal(enabled.status, 200);
+  assert.deepEqual(enabled.data.gifs.map((gif) => gif.id), ["giphy-good"]);
+  assert.equal(calls[1].searchParams.get("api_key"), "worker-secret");
+  settings = { NULLYSH_ENABLE_GIF_CATALOG: "true" };
+  assert.equal((await production.GET(req)).status, 503);
+  assert.equal(calls.length, 2);
 });
