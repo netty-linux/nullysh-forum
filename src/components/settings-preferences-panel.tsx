@@ -1,16 +1,48 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useForumTheme } from "@/components/theme-provider";
 import {
   exploreLanguageLabels, forumSettingsFor, notificationCategoryLabels, useForumSettings,
-  type ExploreLanguagePreference, type NotificationCategory,
+  type ForumSettings, type ExploreLanguagePreference, type NotificationCategory,
 } from "@/lib/forum-settings";
 import { parseForumTheme } from "@/lib/forum-theme";
 import type { UserPublic } from "@/lib/types";
 import styles from "./settings-preferences-panel.module.css";
 
-type Props = { user: UserPublic };
+type Props = { user: UserPublic; hostedSettings?: ForumSettings };
+
+function usePreferences(userId: string, hostedSettings?: ForumSettings) {
+  const local = useForumSettings((state) => forumSettingsFor(state.byAccount, userId));
+  const updateLocal = useForumSettings((state) => state.update);
+  const [remote, setRemote] = useState(hostedSettings);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  async function update(id: string, changes: (previous: ForumSettings) => Partial<ForumSettings>) {
+    if (!remote) { updateLocal(id, changes); return; }
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/neon-preview/account/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes(remote)),
+      });
+      if (!response.ok) throw new Error("Preferences update failed");
+      const result: { settings: ForumSettings } = await response.json();
+      setRemote(result.settings);
+    } catch {
+      setError("Não foi possível salvar as preferências. Tente novamente.");
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+  return { settings: remote ?? local, update, saving, error };
+}
 const languages = Object.entries(exploreLanguageLabels) as [ExploreLanguagePreference, string][];
 const categories = Object.entries(notificationCategoryLabels) as [NotificationCategory, string][];
 
@@ -39,11 +71,11 @@ function Switch({ title, hint, checked, onChange }: {
   </label>;
 }
 
-export function SettingsPreferencesPanel({ user }: Props) {
-  const settings = useForumSettings((s) => forumSettingsFor(s.byAccount, user.id));
-  const update = useForumSettings((s) => s.update);
+export function SettingsPreferencesPanel({ user, hostedSettings }: Props) {
+  const { settings, update, saving, error } = usePreferences(user.id, hostedSettings);
   const { preference, setPreference } = useForumTheme();
-  return <div className={styles.panel}>
+  return <fieldset className={styles.panel} disabled={saving}>
+    {error && <p role="alert" className={styles.footnote}>{error}</p>}
     <Group title="Aparência e acessibilidade">
       <label className={styles.row}>
         <span className={styles.copy}><span className={styles.label}>Tema</span><span className={styles.hint}>A escolha do fórum vale neste navegador.</span></span>
@@ -80,16 +112,16 @@ export function SettingsPreferencesPanel({ user }: Props) {
         </div>
       </fieldset>
     </Group>
-    <p className={styles.footnote}>As preferências ficam neste navegador; não são sincronizadas com outros dispositivos.</p>
-  </div>;
+    <p className={styles.footnote}>{hostedSettings ? "O tema vale neste navegador. As demais preferências são salvas na conta." : "As preferências ficam neste navegador; não são sincronizadas com outros dispositivos."}</p>
+  </fieldset>;
 }
 
-export function SettingsNotificationsPanel({ user }: Props) {
-  const settings = useForumSettings((s) => forumSettingsFor(s.byAccount, user.id));
-  const update = useForumSettings((s) => s.update);
+export function SettingsNotificationsPanel({ user, hostedSettings }: Props) {
+  const { settings, update, saving, error } = usePreferences(user.id, hostedSettings);
   const { quietHours } = settings;
   const identical = quietHours.enabled && quietHours.start === quietHours.end;
-  return <div className={styles.panel}>
+  return <fieldset className={styles.panel} disabled={saving}>
+    {error && <p role="alert" className={styles.footnote}>{error}</p>}
     <Group title="Na central de notificações" note="Escolha o que aparece no sino e nas prévias flutuantes. Você pode reativar uma categoria sem perder o histórico.">
       {categories.map(([id, label]) => <Switch key={id} title={label} checked={settings.notifications[id]}
         onChange={(enabled) => update(user.id, ({ notifications }) => ({ notifications: { ...notifications, [id]: enabled } }))} />)}
@@ -112,6 +144,6 @@ export function SettingsNotificationsPanel({ user }: Props) {
         {identical && <p className={styles.hint} role="status">Use horários diferentes para ativar o silêncio.</p>}
       </div>}
     </Group>
-    <p className={styles.footnote}>Esses controles valem neste navegador. E-mail e push não estão ativos nesta versão.</p>
-  </div>;
+    <p className={styles.footnote}>{hostedSettings ? "As preferências são salvas na conta. E-mail e push não estão ativos nesta versão." : "Esses controles valem neste navegador. E-mail e push não estão ativos nesta versão."}</p>
+  </fieldset>;
 }

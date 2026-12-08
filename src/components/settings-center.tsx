@@ -11,10 +11,12 @@ import { isEmailAllowed } from "@/lib/access-control";
 import { useAuthStore } from "@/lib/auth-store";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { LOCAL_DEV_MODE, isSupabaseConfigured } from "@/lib/supabase/config";
+import type { ForumSettings } from "@/lib/forum-settings-model";
 import type { UserPublic } from "@/lib/types";
 import { displayUsername, normalizeUsername, usernameValidationError } from "@/lib/utils";
 import { ArrowLeft, At, Bell, CaretRight, EnvelopeSimple, FileText, Key, Lock, ShieldCheck, SignOut, SlidersHorizontal, UserCircle } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import styles from "./settings-center.module.css";
 
@@ -62,15 +64,17 @@ function SettingsRow({ href, icon, title, value }: {
     : <div className={styles.row}>{body}</div>;
 }
 
-export function SettingsCenter({ screen }: { screen: Screen }) {
-  const { user } = useAuth();
+export function SettingsCenter({ screen, hostedUser, hostedSettings }: { screen: Screen; hostedUser?: UserPublic; hostedSettings?: ForumSettings }) {
+  const { user: localUser } = useAuth();
+  const user = hostedUser ?? localUser;
   if (!user) return null;
-  return <SettingsContent key={user.id + ":" + screen} user={user} screen={screen} />;
+  return <SettingsContent key={user.id + ":" + screen} user={user} screen={screen} hosted={!!hostedUser} hostedSettings={hostedSettings} />;
 }
 
-function SettingsContent({ screen, user }: { screen: Screen; user: UserPublic }) {
+function SettingsContent({ screen, user, hosted, hostedSettings }: { screen: Screen; user: UserPublic; hosted: boolean; hostedSettings?: ForumSettings }) {
+  const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
-  const [identity, setIdentity] = useState<Identity>(initialIdentity);
+  const [identity, setIdentity] = useState<Identity>(hosted ? { status: "ready", email: user.email, providers: ["google"] } : initialIdentity);
   const updateProfile = useAuthStore((state) => state.updateProfile);
   const [draft, setDraft] = useState(() => screen === "name" ? user.name : screen === "username" ? displayUsername(user) : screen === "bio" ? user.bio ?? "" : "");
   const [saving, setSaving] = useState(false);
@@ -90,7 +94,7 @@ function SettingsContent({ screen, user }: { screen: Screen; user: UserPublic })
   }, [notice]);
 
   useEffect(() => {
-    if (LOCAL_DEV_MODE || !needsIdentity) return;
+    if (hosted || LOCAL_DEV_MODE || !needsIdentity) return;
     const client = getSupabaseBrowser();
     if (!client) return;
     let stale = false;
@@ -105,9 +109,9 @@ function SettingsContent({ screen, user }: { screen: Screen; user: UserPublic })
       setIdentity({ status: "ready", email: data.user.email, providers: [...new Set(providers)] });
     }).catch(() => { if (!stale) setIdentity({ status: "unavailable" }); });
     return () => { stale = true; };
-  }, [needsIdentity, user.id]);
+  }, [hosted, needsIdentity, user.id]);
 
-  const canEditEmail = identity.status === "local" || (identity.status === "ready" && Boolean(identity.email));
+  const canEditEmail = !hosted && (identity.status === "local" || (identity.status === "ready" && Boolean(identity.email)));
   const canEditPassword = identity.status === "ready" && Boolean(identity.providers?.includes("email"));
   const editor = screen in editors ? editors[screen as Field] : null;
   const title = editor?.title ?? pageTitles[screen as keyof typeof pageTitles];
@@ -131,6 +135,21 @@ function SettingsContent({ screen, user }: { screen: Screen; user: UserPublic })
           changes = { username: normalizeUsername(value) };
         } else if (screen === "bio") changes = { bio: value };
         else changes = { email: value.toLowerCase() };
+        if (hosted) {
+          const response = await fetch("/api/neon-preview/account/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(changes),
+          });
+          if (!response.ok) {
+            const result = await response.json();
+            setError(result.error || "Não foi possível atualizar o perfil.");
+            return;
+          }
+          router.refresh();
+          setNotice("Alteração salva.");
+          return;
+        }
         const result = await updateProfile(changes);
         if (!result.ok) { setError(result.error); return; }
         if (screen === "username" && displayUsername(result.user) !== changes.username) {
@@ -212,14 +231,14 @@ function SettingsContent({ screen, user }: { screen: Screen; user: UserPublic })
         <SettingsRow href={ACCOUNT + "/nome"} icon={<UserCircle size={20} />} title="Nome público" value={user.name} />
         <SettingsRow href={ACCOUNT + "/usuario"} icon={<At size={19} />} title="Nome de usuário" value={"@" + displayUsername(user)} />
         <SettingsRow href={ACCOUNT + "/bio"} icon={<FileText size={20} />} title="Bio" value={user.bio?.trim() || "Adicionar uma bio"} />
-        <SettingsRow href="/app/profile" icon={<UserCircle size={20} />} title="Editar foto e capa" value="Abrir editor do perfil" />
+        <SettingsRow href="/app/profile" icon={<UserCircle size={20} />} title={hosted ? "Ver perfil público" : "Editar foto e capa"} />
         <SettingsRow href={canEditEmail ? ACCOUNT + "/email" : undefined} icon={<EnvelopeSimple size={20} />}
           title="E-mail de login" value={identity.status === "loading" ? "Consultando sessão…" : maskEmail(email)} />
       </div>}
 
       {screen === "privacy" && <SettingsPrivacyPanel user={user} />}
-      {screen === "notifications" && <SettingsNotificationsPanel user={user} />}
-      {screen === "preferences" && <SettingsPreferencesPanel user={user} />}
+      {screen === "notifications" && <SettingsNotificationsPanel user={user} hostedSettings={hostedSettings} />}
+      {screen === "preferences" && <SettingsPreferencesPanel user={user} hostedSettings={hostedSettings} />}
       {screen === "data" && <SettingsDataPanel user={user} />}
 
       {screen === "security" && <div className={styles.list}>
@@ -228,7 +247,14 @@ function SettingsContent({ screen, user }: { screen: Screen; user: UserPublic })
         <button type="button" className={styles.row + " " + styles.sessionExit} disabled={saving} onClick={async () => {
           if (saving) return;
           setSaving(true); setError("");
-          try { await logout(); }
+          try {
+            if (!hosted) { await logout(); return; }
+            const response = await fetch("/api/auth/sign-out", {
+              method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+            });
+            if (!response.ok) throw new Error("Sign-out failed");
+            window.location.assign("/login");
+          }
           catch { setError("Não foi possível encerrar a sessão. Tente novamente."); setSaving(false); }
         }}>
           <span className={styles.icon}><SignOut size={20} aria-hidden /></span>

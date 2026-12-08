@@ -41,6 +41,7 @@ try {
   const auth = betterAuth({ database: pool, secret, baseURL: "https://migration.invalid" });
   await (await getMigrations(auth.options)).runMigrations();
   await pool.query(await readFile(new URL("../src/lib/server/neon/feed.sql", import.meta.url), "utf8"));
+  await pool.query(await readFile(new URL("../src/lib/server/neon/profile.sql", import.meta.url), "utf8"));
   console.log(`Neon migrations applied to ${database}.`);
 } finally {
   await pool.end();

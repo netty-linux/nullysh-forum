@@ -408,3 +408,21 @@ test("notificações são privadas, idempotentes e acompanham as permissões", a
     }
   }
 });
+
+test("perfis têm identificador único e preferências separadas por conta", async () => {
+  const { pool, close } = await openSandbox({ origin });
+  try {
+    await pool.query("INSERT INTO sandbox_feed.profiles (id, role) VALUES ('profile-a', 'member'), ('profile-b', 'member')");
+    await pool.query("UPDATE sandbox_feed.profiles SET display_name = $2, username = $3, preferences = $4 WHERE id = $1",
+      ["profile-a", "Conta A", "conta_a", JSON.stringify({ defaultFeed: "following" })]);
+
+    const { rows } = await pool.query("SELECT id, username, preferences FROM sandbox_feed.profiles WHERE id IN ('profile-a', 'profile-b') ORDER BY id");
+    assert.deepEqual(rows, [
+      { id: "profile-a", username: "conta_a", preferences: { defaultFeed: "following" } },
+      { id: "profile-b", username: null, preferences: {} },
+    ]);
+    await assert.rejects(pool.query("UPDATE sandbox_feed.profiles SET username = $2 WHERE id = $1", ["profile-b", "conta_a"]), { code: "23505" });
+  } finally {
+    await close();
+  }
+});

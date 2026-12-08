@@ -11,7 +11,7 @@ import {
 } from "@/lib/explore-filters";
 import { buildExploreShelves, indexExploreTopics, normalizeExploreTopic } from "@/lib/explore-discovery";
 import { postRankScore } from "@/lib/feed-rank";
-import { forumSettingsFor, useForumSettings } from "@/lib/forum-settings";
+import { forumSettingsFor, useForumSettings, type ExploreLanguagePreference } from "@/lib/forum-settings";
 import { mutedAccountsFor, useMutedAccounts } from "@/lib/muted-accounts";
 import { useForumStore } from "@/lib/forum-store";
 import { hiddenWordsFor, makeHiddenWordsMatcher, useHiddenWords } from "@/lib/hidden-words";
@@ -79,11 +79,13 @@ function PostRow({ post, thumbnails, talent = false }: { post: Post; thumbnails:
   </li>;
 }
 
-export function ExploreScreen({ userId, canReadVip, isAdmin, hostedPosts }: {
+export function ExploreScreen({ userId, canReadVip, isAdmin, hostedPosts, hostedPeople, hostedLanguages }: {
   userId: string;
   canReadVip: boolean;
   isAdmin: boolean;
   hostedPosts?: Post[];
+  hostedLanguages?: readonly ExploreLanguagePreference[];
+  hostedPeople?: { id: string; name: string; username: string | null; bio: string }[];
 }) {
   const storageKey = "nullysh:explore:v1:" + userId;
   // This component mounts only after auth hydration; this state never crosses profiles.
@@ -99,11 +101,13 @@ export function ExploreScreen({ userId, canReadVip, isAdmin, hostedPosts }: {
   const modal = useRef<HTMLDialogElement>(null);
   const deferredQuery = useDeferredValue(view.query.trim());
   const terms = useMemo(() => searchTerms(deferredQuery), [deferredQuery]);
-  const preferred = useForumSettings((s) => forumSettingsFor(s.byAccount, userId).exploreLanguages);
+  const localLanguages = useForumSettings((s) => forumSettingsFor(s.byAccount, userId).exploreLanguages);
   const muted = useMutedAccounts((s) => mutedAccountsFor(s.byAccount, userId));
   const browserLanguages = useMemo(() => browserExploreLanguages(typeof navigator === "undefined" ? [] : navigator.languages), []);
+  const preferred = hostedLanguages ?? localLanguages;
   const languages = preferred.length ? preferred : browserLanguages;
-  const people = useAuthStore((s) => s.users);
+  const localPeople = useAuthStore((s) => s.users);
+  const people = hostedPeople ?? localPeople;
   const blocks = useBlockStore((s) => s.blocks);
   const words = useHiddenWords((s) => hiddenWordsFor(s.byAccount, userId));
   const localPosts = useForumStore((s) => s.posts);
@@ -158,10 +162,10 @@ export function ExploreScreen({ userId, canReadVip, isAdmin, hostedPosts }: {
     indexSharedLinks(filteredPosts).filter((link) => includesTerms([link.href, link.context, link.authorName].join(" "), terms)) : [],
   [filteredPosts, discovery, tab, terms]);
   const selectedPeople = useMemo(() => (tab === "people" || (tab === "all" && terms.length > 0)) ?
-    (hostedPosts ? [] : people).filter((p) => p.id !== userId && !denied.has(p.id) &&
+    people.filter((p) => p.id !== userId && !denied.has(p.id) &&
       includesTerms([p.name, p.username, p.bio].join(" "), terms))
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) : [],
-  [tab, people, userId, denied, terms, hostedPosts]);
+  [tab, people, userId, denied, terms]);
 
   const shelves = useMemo(() => discovery ? buildExploreShelves({
     publicCatalog: catalog, candidates: selectedPosts, comments, reposts, ignoredActors: denied, now,

@@ -17,7 +17,9 @@ async function withViewer(pool, viewer, role, run) {
   }
 }
 
-export async function readFeed(pool, viewer, savedOnly = false, followingOnly = false, { postId = null, authorId = null } = {}) {
+/** @param {{ postId?: string | null, authorId?: string | null }} [destination] */
+export async function readFeed(pool, viewer, savedOnly = false, followingOnly = false, destination = {}) {
+  const { postId = null, authorId = null } = destination;
   return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
     const { rows } = await client.query(
       `SELECT post.id, post.title, post.author_name AS "authorName",

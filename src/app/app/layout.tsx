@@ -1,4 +1,4 @@
-import { isNeonPreview, isNeonProduction } from "@/lib/neon-preview";
+import { isNeonPreview, isHostedNeon } from "@/lib/neon-preview";
 import { PostPublishIsland } from "@/components/ui/post-publish-island";
 import { AppDock } from "@/components/app-dock";
 import { AuthGuard } from "@/components/auth-guard";
@@ -11,7 +11,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  if (isNeonProduction()) {
+  if (isHostedNeon()) {
     const requestHeaders = await headers();
     const user = await withHostedNeon(({ viewer }) => viewer(requestHeaders));
     if (!user) redirect("/login");

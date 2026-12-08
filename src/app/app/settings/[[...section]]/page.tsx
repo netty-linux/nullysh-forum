@@ -1,5 +1,9 @@
 import { SettingsCenter } from "@/components/settings-center";
-import { notFound } from "next/navigation";
+import { isHostedNeon } from "@/lib/neon-preview";
+import { readOwnPreferences, readOwnProfile } from "@/lib/server/neon/profile";
+import { withHostedNeon } from "@/lib/server/neon/runtime";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 
 const screens = {
   "": "overview",
@@ -22,5 +26,13 @@ export default async function SettingsPage({ params }: {
   const path = (await params).section?.join("/") ?? "";
   if (!Object.prototype.hasOwnProperty.call(screens, path)) notFound();
   const screen = screens[path as keyof typeof screens];
-  return <SettingsCenter key={screen} screen={screen} />;
+  if (!isHostedNeon()) return <SettingsCenter key={screen} screen={screen} />;
+  const requestHeaders = await headers();
+  const { user, settings } = await withHostedNeon(async ({ pool, viewer }) => {
+    const account = await viewer(requestHeaders);
+    if (!account) redirect("/login");
+    const [user, settings] = await Promise.all([readOwnProfile(pool, account), readOwnPreferences(pool, account.id)]);
+    return { user, settings };
+  });
+  return <SettingsCenter key={screen} screen={screen} hostedUser={user} hostedSettings={settings} />;
 }

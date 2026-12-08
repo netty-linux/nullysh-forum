@@ -58,7 +58,8 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
           >
             {savedOnly ? "Voltar ao feed" : "Salvos"}
           </Link>
-          {isNeonProduction() && <Link href="/app/populares" className="inline-flex min-h-10 items-center rounded-full px-[var(--space-3)] text-[var(--text-14)] font-medium hover:bg-[var(--surface)]">Explorar</Link>}
+          {staging && <Link href="/app/populares" className="inline-flex min-h-10 items-center rounded-full px-[var(--space-3)] text-[var(--text-14)] font-medium hover:bg-[var(--surface)]">Explorar</Link>}
+          {staging && <Link href="/app/settings" className="inline-flex min-h-10 items-center rounded-full px-[var(--space-3)] text-[var(--text-14)] font-medium hover:bg-[var(--surface)]">Configurações</Link>}
           <NeonPreviewNotifications polling={staging} notifications={notifications} unreadCount={unreadCount} />
           <NeonPreviewSignOut />
         </nav>
@@ -73,7 +74,7 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
         {!savedOnly && !showingDestination && <NeonPreviewComposer firstName={firstName} postLimit={postLimit} />}
         {!savedOnly && !showingDestination && (
           <nav aria-label="Tipo de feed" className="my-[var(--space-3)] flex gap-[var(--space-2)]">
-            {[{ href: "/app", label: "Para você", active: !followingOnly }, { href: "/app?view=following", label: "Seguindo", active: followingOnly }].map(({ href, label, active }) => (
+            {[{ href: "/app?view=all", label: "Para você", active: !followingOnly }, { href: "/app?view=following", label: "Seguindo", active: followingOnly }].map(({ href, label, active }) => (
               <Link
                 key={href}
                 href={href}

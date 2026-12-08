@@ -2,6 +2,8 @@ import { isHostedNeon } from "@/lib/neon-preview";
 import { noticeId, readHostedNeonFeed, withHostedNeon } from "@/lib/server/neon/runtime";
 import { clearNotificationHistory, interactWithPost, markNotificationsRead, publishPost, readNotifications } from "@/lib/server/neon/feed.mjs";
 
+import { updateOwnPreferences, updateOwnProfile } from "@/lib/server/neon/profile";
+
 type Context = { params: Promise<{ action: string[] }> };
 
 function json(data: unknown, status = 200) {
@@ -54,6 +56,21 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
+  if (route === "account/profile" || route === "account/preferences") {
+    return withHostedNeon(async ({ pool, origin, viewer }) => {
+      if (request.headers.get("origin") !== origin) return json({}, 403);
+      const account = await viewer(request.headers);
+      if (!account) return json({}, 401);
+      const input = await readBody(request);
+      if (!input) return json({ error: "Perfil inválido." }, 400);
+      if (route === "account/preferences") {
+        const settings = await updateOwnPreferences(pool, account.id, input);
+        return settings ? json({ settings }) : json({}, 403);
+      }
+      const result = await updateOwnProfile(pool, account, input);
+      return json(result, result.status);
+    });
+  }
   const interaction = /^posts\/([a-z0-9-]{1,80})\/(like|comment|repost|save|follow)$/.exec(route);
   const notification = /^notifications\/([^/]+)\/read$/.exec(route);
   return withHostedNeon(async ({ pool, origin, viewer }) => {

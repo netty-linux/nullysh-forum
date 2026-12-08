@@ -8,7 +8,7 @@ function load(path) {
   const js = ts.transpileModule(readFileSync(path, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  new Function("exports", "require", js)(result, require);
+  new Function("exports", "require", js)(result, (id) => id === "./forum-settings-model" ? load("src/lib/forum-settings-model.ts") : require(id));
   return result;
 }
 
