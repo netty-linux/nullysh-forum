@@ -488,18 +488,20 @@ export function PlatformPaymentModal({
                 {billing === "PIX" && (
                   <label className="block text-[12px] font-medium text-neutral-600">
                     CPF
-                    <input
-                      className="mt-1 h-10 w-full rounded-lg border border-neutral-200 px-3 text-[14px] font-normal text-[#1f1f1f]"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      required
-                      value={document}
-                      onChange={(e) =>
-                        setDocument(formatDocMask(e.target.value))
-                      }
-                      placeholder="000.000.000-00"
-                      aria-required="true"
-                    />
+                    <span className="field-control mt-1 rounded-[var(--radius-lg)]">
+                      <input
+                        className="h-10 w-full rounded-lg border border-neutral-200 px-3 text-[14px] font-normal text-[#1f1f1f]"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        required
+                        value={document}
+                        onChange={(e) =>
+                          setDocument(formatDocMask(e.target.value))
+                        }
+                        placeholder="000.000.000-00"
+                        aria-required="true"
+                      />
+                    </span>
                   </label>
                 )}
 

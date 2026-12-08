@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { clearNotificationHistory, interactWithPost, markNotificationsRead, openSandbox, publishPost, readFeed, readNotificationDestination, readNotifications } from "./sandbox.mjs";
 
+import { readDiscoveryPosts } from "../../src/lib/server/neon/feed.mjs";
+
 const origin = "http://localhost:3102";
 
 test("a política PostgreSQL limita o feed por tipo de perfil e não vaza entre sessões", async () => {
@@ -21,6 +23,7 @@ test("a política PostgreSQL limita o feed por tipo de perfil e não vaza entre 
       ["", []],
     ]) {
       assert.deepEqual((await readFeed(pool, viewer)).filter(post => post.entryId === post.id).map(post => post.id).filter(id => ["community", "public", "vip"].includes(id)), expected, viewer);
+      assert.deepEqual((await readDiscoveryPosts(pool, viewer)).map(post => post.id), expected.includes("public") ? ["public"] : [], viewer);
     }
     const client = await pool.connect();
     try {
@@ -403,5 +406,39 @@ test("notificações são privadas, idempotentes e acompanham as permissões", a
     } finally {
       await close();
     }
+  }
+});
+
+test("perfis têm identificador único e preferências separadas por conta", async () => {
+  const { pool, close } = await openSandbox({ origin });
+  try {
+    await pool.query("INSERT INTO sandbox_feed.profiles (id, role) VALUES ('profile-a', 'member'), ('profile-b', 'member')");
+    await pool.query("UPDATE sandbox_feed.profiles SET display_name = $2, username = $3, preferences = $4 WHERE id = $1",
+      ["profile-a", "Conta A", "conta_a", JSON.stringify({ defaultFeed: "following" })]);
+
+    const { rows } = await pool.query("SELECT id, username, preferences FROM sandbox_feed.profiles WHERE id IN ('profile-a', 'profile-b') ORDER BY id");
+    assert.deepEqual(rows, [
+      { id: "profile-a", username: "conta_a", preferences: { defaultFeed: "following" } },
+      { id: "profile-b", username: null, preferences: {} },
+    ]);
+    await assert.rejects(pool.query("UPDATE sandbox_feed.profiles SET username = $2 WHERE id = $1", ["profile-b", "conta_a"]), { code: "23505" });
+  } finally {
+    await close();
+  }
+});
+
+test("bloqueio restringe o feed nos dois sentidos e silêncio preserva links diretos", async () => {
+  const { pool, close } = await openSandbox({ origin });
+  try {
+    await pool.query("INSERT INTO sandbox_feed.profiles (id, role) VALUES ('privacy-reader', 'member')");
+    await pool.query("INSERT INTO sandbox_feed.posts (id, author_id, title) VALUES ('reply-preview', 'privacy-reader', 'Teste do leitor')");
+    await pool.query("INSERT INTO sandbox_feed.privacy_edges VALUES ('privacy-reader', 'fixture-author', 'mute')");
+    assert.equal((await readFeed(pool, "privacy-reader")).some(({ id }) => id === "public"), false);
+    assert.equal((await readFeed(pool, "privacy-reader", false, false, { postId: "public" })).length, 1);
+    await pool.query("INSERT INTO sandbox_feed.privacy_edges VALUES ('privacy-reader', 'fixture-author', 'block')");
+    assert.equal((await readFeed(pool, "privacy-reader", false, false, { postId: "public" })).length, 0);
+    assert.equal((await readFeed(pool, "fixture-author", false, false, { postId: "reply-preview" })).length, 0);
+  } finally {
+    await close();
   }
 });

@@ -56,10 +56,20 @@ const nextConfig: NextConfig = {
   // ffmpeg.wasm: core via CDN (jsDelivr) — ver CSP + TODO self-host
   env: {
     NULLYSH_NEON_STAGING: process.env.NULLYSH_NEON_STAGING === "1" ? "1" : "0",
+    NULLYSH_NEON_PRODUCTION: process.env.NULLYSH_NEON_PRODUCTION === "1" ? "1" : "0",
     NEXT_PUBLIC_NULLYSH_PAY_URL:
       process.env.NEXT_PUBLIC_NULLYSH_PAY_URL ||
       process.env.NULLYSH_PAY_URL ||
       "https://pay.nullysh.com",
+  },
+  async redirects() {
+    if (process.env.NULLYSH_NEON_PRODUCTION !== "1") return [];
+    return [{
+      source: "/:path*",
+      has: [{ type: "host", value: "www.nullysh.com" }],
+      destination: "https://nullysh.com/:path*",
+      permanent: true,
+    }];
   },
   async headers() {
     return [
@@ -75,4 +85,4 @@ export default nextConfig;
 
 // Integra bindings Cloudflare no `next dev` (quando wrangler/dev.vars existirem)
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-if (!neonPreview) initOpenNextCloudflareForDev();
+if (process.env.NODE_ENV === "development" && !neonPreview) initOpenNextCloudflareForDev();

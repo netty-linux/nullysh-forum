@@ -18,7 +18,7 @@ import {
 } from "./media-storage";
 import { normalizeFavoriteTracks } from "./music";
 import { isEmailAllowed } from "./access-control";
-import { isSupabaseConfigured } from "./supabase/config";
+import { LOCAL_DEV_MODE, isSupabaseConfigured } from "./supabase/config";
 import {
   fetchAllProfiles,
   supabaseActivateVip,
@@ -51,8 +51,8 @@ import {
 export type { ProfileUpdate };
 
 const AUTH_STORAGE_KEY = "nullysh-auth";
-/** v2: remove contas seed fantasmas quando Supabase está ativo */
-const AUTH_STORAGE_VERSION = 2;
+/** v3: removes remote e-mails and passwords from persistence. */
+const AUTH_STORAGE_VERSION = 3;
 
 /**
  * Persistência híbrida:
@@ -73,12 +73,13 @@ const authStateStorage: StateStorage = {
 
       if (parsed?.state?.users && Array.isArray(parsed.state.users)) {
         // Migra data URLs antigos → IDB na leitura
-        const withRefs = await offloadUserMedia(parsed.state.users);
+        const safeUsers = parsed.state.users.map((u) => discardRemoteCredentials(u));
+        const withRefs = await offloadUserMedia(safeUsers);
         // Se havia data: no localStorage, regrava versão leve
         const hadData = parsed.state.users.some(
           (u) => isDataUrl(u.avatarUrl) || isDataUrl(u.bannerUrl)
         );
-        if (hadData) {
+        if (hadData || (!LOCAL_DEV_MODE && parsed.state.users.some((u, i) => u !== safeUsers[i]))) {
           try {
             localStorage.setItem(
               name,
@@ -105,6 +106,7 @@ const authStateStorage: StateStorage = {
   },
 
   setItem: async (name, value): Promise<void> => {
+    if (typeof window === "undefined") return;
     try {
       const parsed = JSON.parse(value) as {
         state?: { users?: User[]; currentUserId?: string | null };
@@ -173,7 +175,9 @@ function tryMigrateBloatedAuthStorage() {
           state?: { users?: User[] };
         };
         if (!parsed?.state?.users) return;
-        const lightUsers = await offloadUserMedia(parsed.state.users);
+        const lightUsers = await offloadUserMedia(
+          parsed.state.users.map((u) => discardRemoteCredentials(u))
+        );
         parsed.state.users = lightUsers;
         localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
       } catch (e) {
@@ -212,12 +216,26 @@ function loadLocalSeedUsers(): User[] {
   }
 }
 
-const SEED_USERS: User[] = loadLocalSeedUsers();
+export type LocalProfileRole = "member" | "admin";
+
+const LOCAL_PROFILE_IDS = {
+  member: "8c1f7c9e-4303-44e4-b416-1268f85ed79a",
+  admin: "8e110e44-fcd9-42e7-84e2-5ad34944a6f0",
+} satisfies Record<LocalProfileRole, string>;
+
+const SEED_USERS = loadLocalSeedUsers();
+
+function isLocalProfileId(id: string): boolean {
+  return id === LOCAL_PROFILE_IDS.member || id === LOCAL_PROFILE_IDS.admin;
+}
 
 function normalizeUser(
   raw: Partial<User> & Pick<User, "id" | "name" | "email">
 ): User {
-  const isAdmin = raw.role === "admin" || raw.email === "admin@nullysh.com";
+  const localRole = LOCAL_DEV_MODE && isLocalProfileId(raw.id)
+    ? raw.id === LOCAL_PROFILE_IDS.admin ? "admin" : "member"
+    : null;
+  const isAdmin = localRole ? localRole === "admin" : raw.role === "admin" || (LOCAL_DEV_MODE && raw.email === "admin@nullysh.com");
   const email = (raw.email || "").trim().toLowerCase();
   const fromField = raw.username ? normalizeUsername(raw.username) : "";
   // Aceita handles já gravados (incl. seeds como @nullysh); reserva só bloqueia na edição.
@@ -237,7 +255,7 @@ function normalizeUser(
     bannerUrl: raw.bannerUrl ?? null,
     bannerFit: normalizeBannerFit(raw.bannerFit),
     avatarFrame: isAvatarFrameId(raw.avatarFrame) ? raw.avatarFrame : null,
-    role: isAdmin ? "admin" : (raw.role ?? "member"),
+    role: localRole ?? (isAdmin ? "admin" : (raw.role ?? "member")),
     isVip: raw.isVip ?? false,
     isVerified: isAdmin ? true : (raw.isVerified ?? false),
     interests: Array.isArray(raw.interests) ? raw.interests : [],
@@ -328,6 +346,7 @@ interface AuthState {
     | Promise<{ ok: true; user: UserPublic } | { ok: false; error: string }>
     | { ok: true; user: UserPublic }
     | { ok: false; error: string };
+  startLocalProfile: (role: LocalProfileRole, name?: string) => { ok: boolean; error?: string };
   loginWithGoogle: () =>
     | Promise<{ ok: boolean; error?: string }>
     | { ok: boolean; error?: string };
@@ -353,6 +372,14 @@ interface AuthState {
   getUserById: (id: string) => UserPublic | null;
 }
 
+function discardRemoteCredentials(user: User, exceptEmailFor?: string | null): User {
+  if (LOCAL_DEV_MODE) return user;
+  const email = user.id === exceptEmailFor ? user.email : "";
+  return user.email === email && !user.password
+    ? user
+    : { ...user, email, password: "" };
+}
+
 function publicToUser(p: UserPublic): User {
   return normalizeUser({ ...p, password: "" });
 }
@@ -360,7 +387,8 @@ function publicToUser(p: UserPublic): User {
 /** Mescla perfis remotos no catálogo local (remote vence campos de perfil). */
 function mergeUserCatalog(
   existing: User[],
-  incoming: UserPublic[]
+  incoming: UserPublic[],
+  ownId?: string | null
 ): User[] {
   const map = new Map<string, User>();
   for (const u of existing) {
@@ -377,6 +405,7 @@ function mergeUserCatalog(
     map.set(p.id, {
       ...prev,
       ...next,
+      email: !LOCAL_DEV_MODE && p.id === ownId ? next.email || prev.email : next.email,
       // senha local só existe no modo offline
       password: prev.password || next.password || "",
       // se remote veio sem mídia, não apaga a local
@@ -400,9 +429,9 @@ export const useAuthStore = create<AuthState>()(
       mergePublicUsers: (incoming) => {
         if (!incoming?.length) return;
         set((s) => ({
-          users: mergeUserCatalog(s.users, incoming).filter(
-            (u) => !isGhostUser(u)
-          ),
+          users: mergeUserCatalog(s.users, incoming, s.currentUserId)
+            .filter((u) => !isGhostUser(u))
+            .map((u) => discardRemoteCredentials(u, s.currentUserId)),
         }));
       },
 
@@ -417,7 +446,7 @@ export const useAuthStore = create<AuthState>()(
               users.length > 0
                 ? mergeUserCatalog(s.users, users)
                 : s.users
-            ).filter((u) => !isGhostUser(u)),
+            ).filter((u) => !isGhostUser(u)).map((u) => discardRemoteCredentials(u)),
             currentUserId: null,
           }));
           return;
@@ -436,7 +465,7 @@ export const useAuthStore = create<AuthState>()(
           );
           return {
             remoteMode: true,
-            users: withMe,
+            users: withMe.map((u) => discardRemoteCredentials(u, currentUser.id)),
             currentUserId: currentUser.id,
           };
         });
@@ -454,6 +483,7 @@ export const useAuthStore = create<AuthState>()(
           return result;
         }
 
+        if (!LOCAL_DEV_MODE) return { ok: false, error: "Cadastro indisponível." };
         const normalized = email.trim().toLowerCase();
         if (!name.trim() || !normalized || !password) {
           return { ok: false, error: "Preencha todos os campos." };
@@ -520,6 +550,7 @@ export const useAuthStore = create<AuthState>()(
           return result;
         }
 
+        if (!LOCAL_DEV_MODE) return { ok: false, error: "Login indisponível." };
         const normalized = email.trim().toLowerCase();
         const user = get().users.find(
           (u) => u.email === normalized && u.password === password
@@ -531,29 +562,50 @@ export const useAuthStore = create<AuthState>()(
         return { ok: true, user: stripPassword(normalizeUser(user)) };
       },
 
-      loginWithGoogle: async () => {
-        if (isSupabaseConfigured()) {
-          return supabaseLoginWithGoogle();
+      startLocalProfile: (role, name) => {
+        if (!LOCAL_DEV_MODE || (role !== "member" && role !== "admin")) {
+          return { ok: false, error: "Perfis de teste só existem no desenvolvimento local." };
         }
+        const id = LOCAL_PROFILE_IDS[role];
+        const existing = get().users.find((user) => user.id === id);
+        const isAdmin = role === "admin";
+        const displayName = name?.trim().slice(0, 60) || existing?.name ||
+          (isAdmin ? "Admin de teste" : "Perfil de teste");
+        const now = new Date().toISOString();
+        const user = normalizeUser({
+          ...existing,
+          id,
+          name: displayName,
+          email: existing?.email || (isAdmin ? "admin-local@example.test" : "teste-local@example.test"),
+          username: existing?.username || (isAdmin ? "admin_local" : "teste_local"),
+          avatar: initials(displayName) || "U",
+          password: "",
+          role,
+          isVip: isAdmin,
+          isVerified: isAdmin || !!existing?.isVerified,
+          createdAt: existing?.createdAt || now,
+          updatedAt: now,
+        });
+        set((state) => ({
+          users: [...state.users.filter((item) => item.id !== id), user],
+          currentUserId: id,
+        }));
+        return { ok: true };
+      },
 
-        const devAdmin =
-          SEED_USERS.find((u) => u.email === "admin@nullysh.com") ||
-          SEED_USERS[0];
-        if (devAdmin) {
-          set({ currentUserId: devAdmin.id });
-          return { ok: true };
-        }
-        return {
-          ok: false,
-          error: "Modo dev: nenhum usuário local disponível.",
-        };
+      loginWithGoogle: async () => {
+        if (isSupabaseConfigured()) return supabaseLoginWithGoogle();
+        return { ok: false, error: "Login com Google indisponível." };
       },
 
       logout: async () => {
         if (isSupabaseConfigured()) {
           await supabaseLogout();
         }
-        set({ currentUserId: null });
+        set((s) => ({
+          currentUserId: null,
+          users: s.users.map((u) => discardRemoteCredentials(u)),
+        }));
       },
 
       updateProfile: async (data) => {
@@ -856,16 +908,20 @@ export const useAuthStore = create<AuthState>()(
     {
       name: AUTH_STORAGE_KEY,
       version: AUTH_STORAGE_VERSION,
+      // Next also prerenders client components on the server.
+      skipHydration: typeof window === "undefined",
       storage: createJSONStorage(() => authStateStorage),
       partialize: (s) => ({
-        users: s.users,
-        currentUserId: s.currentUserId,
+        users: s.users.map((u) => discardRemoteCredentials(u)),
+        currentUserId: LOCAL_DEV_MODE ? s.currentUserId : null,
+        localSession: LOCAL_DEV_MODE,
       }),
       migrate: (persisted) => {
         const p = persisted as {
           state?: { users?: User[]; currentUserId?: string | null };
           users?: User[];
           currentUserId?: string | null;
+          localSession?: boolean;
         } | null;
         if (!p) return p as never;
         // Zustand passa o state parcial (não o envelope {state,version})
@@ -886,16 +942,18 @@ export const useAuthStore = create<AuthState>()(
         return {
           users,
           currentUserId: stillValid,
+          localSession: p.localSession,
         } as never;
       },
       merge: (persisted, current) => {
-        const p = persisted as Partial<AuthState> | undefined;
+        const p = persisted as (Partial<AuthState> & { localSession?: boolean }) | undefined;
+        if (!LOCAL_DEV_MODE && p?.localSession) return current;
         let users = (p?.users ?? current.users)
-          .map((u) => normalizeUser(u as User))
-          .filter((u) => !isGhostUser(u));
+          .map((u) => normalizeUser(discardRemoteCredentials(u as User)))
+          .filter((u) => !isGhostUser(u) && (LOCAL_DEV_MODE || !isLocalProfileId(u.id)));
 
         // Só injeta seeds no modo 100% local (sem Supabase)
-        if (!isSupabaseConfigured()) {
+        if (LOCAL_DEV_MODE) {
           const ids = new Set(users.map((u) => u.id));
           for (const seed of SEED_USERS) {
             if (!ids.has(seed.id)) users.push(seed);
@@ -945,19 +1003,20 @@ export const useAuthStore = create<AuthState>()(
           });
         }
 
-        let currentUserId = p?.currentUserId ?? current.currentUserId;
+        // Fora do modo local, só a sessão confirmada pelo provedor libera acesso.
+        let currentUserId = LOCAL_DEV_MODE
+          ? p?.currentUserId ?? current.currentUserId
+          : current.currentUserId;
         if (
           currentUserId &&
           (isGhostUser({ id: currentUserId }) ||
             !users.some((u) => u.id === currentUserId))
         ) {
-          // Com Supabase o bridge restaura a sessão; local offline zera se fantasma
-          if (!isSupabaseConfigured()) currentUserId = null;
+          if (LOCAL_DEV_MODE) currentUserId = null;
         }
 
         return {
           ...current,
-          ...p,
           users,
           currentUserId,
         };

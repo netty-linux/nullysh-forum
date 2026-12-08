@@ -89,9 +89,9 @@ export function ConfirmDialog({
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }
+              reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }
             }
-            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className={cn(
               "relative z-10 w-full max-w-[22rem]",
               "rounded-2xl border-2 border-[#1f1f1f] bg-white",
@@ -100,7 +100,7 @@ export function ConfirmDialog({
             )}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start gap-3 border-b border-neutral-100 px-5 pb-3 pt-5 dark:border-zinc-800">
+            <div className="flex items-start gap-3 border-b forum-hairline px-5 pb-3 pt-5">
               <div
                 className={cn(
                   "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",

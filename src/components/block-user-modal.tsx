@@ -110,9 +110,9 @@ export function BlockUserModal({
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }
+              reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }
             }
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className={cn(
               "pointer-events-auto relative z-10 flex w-full max-w-lg flex-col",
               "max-h-[min(92dvh,560px)] overflow-hidden",
@@ -129,7 +129,7 @@ export function BlockUserModal({
             </div>
 
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b-2 border-[#1f1f1f]/10 px-5 pb-3 pt-3 dark:border-zinc-700 sm:pt-4">
+            <div className="flex items-start justify-between gap-3 border-b forum-hairline px-5 pb-3 pt-3 sm:pt-4">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-red-500/80">
                   Bloquear perfil
@@ -161,7 +161,7 @@ export function BlockUserModal({
             </div>
 
             {/* Alvo */}
-            <div className="border-b border-neutral-100 px-5 py-4 dark:border-zinc-800">
+            <div className="border-b forum-hairline px-5 py-4">
               <div className="flex items-center gap-3 rounded-2xl border border-neutral-200/80 bg-neutral-50/80 px-3 py-3 dark:border-zinc-700 dark:bg-zinc-900/60">
                 <Avatar
                   name={user.name}
@@ -214,7 +214,7 @@ export function BlockUserModal({
             </div>
 
             {/* Actions */}
-            <div className="flex flex-col-reverse gap-2 border-t border-neutral-100 px-5 py-4 dark:border-zinc-800 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2 border-t forum-hairline px-5 py-4 sm:flex-row sm:justify-end">
               <Button
                 type="button"
                 variant="outline"

@@ -267,9 +267,9 @@ export function FollowListModal({
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }
+              reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }
             }
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className={cn(
               "pointer-events-auto relative z-10 flex w-full max-w-lg flex-col",
               "max-h-[min(92dvh,640px)] overflow-hidden",
@@ -286,7 +286,7 @@ export function FollowListModal({
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 border-b-2 border-[#1f1f1f]/10 px-5 pb-3 pt-3 dark:border-zinc-700 sm:pt-4">
+            <div className="flex items-center justify-between gap-3 border-b forum-hairline px-5 pb-3 pt-3 sm:pt-4">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
                   {mode === "followers" ? "Seguidores" : "Seguindo"}
@@ -331,22 +331,24 @@ export function FollowListModal({
             </div>
 
             {/* Busca */}
-            <div className="border-b border-neutral-100 px-4 py-3 dark:border-zinc-800">
+            <div className="border-b forum-hairline px-4 py-3">
               <label className="relative block">
                 <MagnifyingGlass
                   size={16}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
                   aria-hidden
                 />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar por nome ou @…"
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2 pl-9 pr-3 text-[14px] text-[#1f1f1f] outline-none placeholder:text-neutral-400 focus:border-[#1f1f1f] focus:bg-white dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
+                <span className="field-control rounded-[var(--radius-xl)]">
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Buscar por nome ou @…"
+                    className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2 pl-9 pr-3 text-[14px] text-[#1f1f1f] placeholder:text-neutral-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </span>
               </label>
             </div>
 

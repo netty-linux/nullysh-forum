@@ -260,7 +260,7 @@ export function ImageCropEditor({
 
       <div className="relative z-10 flex max-h-[min(94dvh,760px)] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-[#141414] sm:mx-4 sm:rounded-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-neutral-100 px-5 py-4 dark:border-zinc-800">
+        <div className="flex items-start justify-between gap-3 border-b forum-hairline px-5 py-4">
           <div>
             <h2
               id="crop-editor-title"
@@ -284,7 +284,7 @@ export function ImageCropEditor({
 
         {/* Proporções do post */}
         {kind === "post" && (
-          <div className="border-b border-neutral-100 px-4 py-3 dark:border-zinc-800">
+          <div className="border-b forum-hairline px-4 py-3">
             <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-400">
               Proporção
             </p>
@@ -348,7 +348,7 @@ export function ImageCropEditor({
         </div>
 
         {/* Zoom */}
-        <div className="border-b border-neutral-100 px-5 py-4 dark:border-zinc-800">
+        <div className="border-b forum-hairline px-5 py-4">
           <div className="flex items-center gap-3">
             <MagnifyingGlassMinus
               size={18}

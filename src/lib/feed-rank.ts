@@ -1,6 +1,5 @@
 /**
  * Ranqueamento do feed:
- * - Qualidade: maior % de dislike → pior posição
  * - Volume: log de engajamento
  * - Freshness: meia-vida suave
  * - Launch window: posts novos sobem ao topo por um curto período
@@ -19,12 +18,8 @@ const LAUNCH_PEAK_MINUTES = 8;
  */
 const LAUNCH_BOOST_MAX = 14;
 
-function likesOf(p: Post): number {
+function likesOf(p: Pick<Post, "likes">): number {
   return Math.max(0, p.likes ?? 0);
-}
-
-function dislikesOf(p: Post): number {
-  return Math.max(0, p.dislikes ?? 0);
 }
 
 function ageMinutes(createdAt: string, now: number): number {
@@ -33,31 +28,9 @@ function ageMinutes(createdAt: string, now: number): number {
   return Math.max(0, (now - t) / 60_000);
 }
 
-/**
- * Qualidade Bayesian (Laplace): (L+1)/(L+D+2)
- * - 0/0 → 0.5 (neutro)
- * - 10L/5D → ≈0.65
- * - 1000L/300D → ≈0.77
- */
-export function postQualityScore(likes: number, dislikes: number): number {
-  const L = Math.max(0, likes);
-  const D = Math.max(0, dislikes);
-  return (L + 1) / (L + D + 2);
-}
-
-/** % de dislikes entre as reações (0–1). */
-export function postDislikeRatio(likes: number, dislikes: number): number {
-  const n = likes + dislikes;
-  if (n === 0) return 0;
-  return dislikes / n;
-}
-
-/**
- * Volume em log: mais engajamento conta, sem esmagar.
- * 0 reações → 1; 15 → ~2.2; 1300 → ~4.1
- */
-export function postVolumeScore(likes: number, dislikes: number): number {
-  return Math.log10(likes + dislikes + 1) + 1;
+/** Volume de curtidas e comentários, com retornos decrescentes. */
+export function postVolumeScore(likes: number, comments: number): number {
+  return Math.log10(Math.max(0, likes) + Math.max(0, comments) + 1) + 1;
 }
 
 /**
@@ -74,9 +47,8 @@ export function postFreshnessScore(createdAt: string, now = Date.now()): number 
  * Boost de lançamento (aditivo):
  * - 0–8 min: boost máximo → sobe ao topo mesmo neutro
  * - 8–25 min: decai linearmente até 0
- * - depois: só qualidade × volume × freshness
+ * - depois: só volume × freshness
  *
- * Posts com muitos dislikes ainda sofrem na qualidade, mas
  * o launch dá a “vitrine” inicial para engajar.
  */
 export function postLaunchBoost(createdAt: string, now = Date.now()): number {
@@ -100,14 +72,11 @@ export function postLaunchBoost(createdAt: string, now = Date.now()): number {
  * base = qualidade × volume × freshness
  * total = base + launchBoost
  */
-export function postRankScore(post: Post, now = Date.now()): number {
-  const L = likesOf(post);
-  const D = dislikesOf(post);
-  const quality = postQualityScore(L, D);
-  const volume = postVolumeScore(L, D);
+export function postRankScore(post: Pick<Post, "likes" | "comments" | "createdAt">, now = Date.now()): number {
+  const volume = postVolumeScore(likesOf(post), post.comments ?? 0);
   const fresh = postFreshnessScore(post.createdAt, now);
   const launch = postLaunchBoost(post.createdAt, now);
-  return quality * volume * fresh + launch;
+  return 0.5 * volume * fresh + launch;
 }
 
 /**
@@ -126,4 +95,15 @@ export function rankFeedPosts(posts: Post[], now = Date.now()): Post[] {
     if (sb !== sa) return sb - sa;
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
+}
+
+export function repostRankScore(createdAt: string, now: number): number {
+  return 0.5 * postFreshnessScore(createdAt, now) + postLaunchBoost(createdAt, now);
+}
+
+export function compareFeedRanks(
+  a: { score: number; timestamp: number; key: string },
+  b: { score: number; timestamp: number; key: string },
+): number {
+  return b.score - a.score || b.timestamp - a.timestamp || a.key.localeCompare(b.key);
 }

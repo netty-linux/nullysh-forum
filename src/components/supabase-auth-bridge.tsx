@@ -12,13 +12,13 @@ import {
 import { useSocialStore } from "@/lib/social-store";
 import {
   fetchAllProfiles,
-  fetchProfileById,
+  fetchOwnProfile,
 } from "@/lib/supabase/auth-service";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { isEmailAllowed } from "@/lib/access-control";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { LOCAL_DEV_MODE, isSupabaseConfigured } from "@/lib/supabase/config";
 import type { UserPublic } from "@/lib/types";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 /** Remove contas/posts/comentários seed do storage em memória (1× por load). */
 function purgeGhostLocalData() {
@@ -77,9 +77,10 @@ export function SupabaseAuthBridge({
 }) {
   const setHydrated = useAuthStore((s) => s.setHydrated);
   const applyRemoteSession = useAuthStore((s) => s.applyRemoteSession);
-  const syncing = useRef(false);
 
   useEffect(() => {
+    // O modo local não deve sobrescrever a sessão enquanto o Zustand a restaura.
+    if (LOCAL_DEV_MODE) return;
     // Sempre limpa fantasmas legados do localStorage (mesmo se migrate falhar)
     purgeGhostLocalData();
 
@@ -95,15 +96,22 @@ export function SupabaseAuthBridge({
     }
 
     let mounted = true;
+    let syncVersion = 0;
+    let syncingUserId: string | null = null;
 
     async function syncFromSession(
       sessionUserId: string | null,
       event: string
     ) {
       if (!mounted) return;
-      // Evita corridas entre INITIAL_SESSION / TOKEN_REFRESHED
-      if (syncing.current && event === "TOKEN_REFRESHED") return;
-      syncing.current = true;
+      if (event === "TOKEN_REFRESHED" && sessionUserId === syncingUserId) return;
+      const version = ++syncVersion;
+      syncingUserId = sessionUserId;
+      const isCurrent = () => mounted && version === syncVersion;
+
+      if (useAuthStore.getState().currentUserId !== sessionUserId) {
+        applyRemoteSession({ currentUser: null, users: [] });
+      }
 
       try {
         if (!sessionUserId) {
@@ -114,7 +122,7 @@ export function SupabaseAuthBridge({
           } catch {
             profiles = [];
           }
-          if (!mounted) return;
+          if (!isCurrent()) return;
           applyRemoteSession({ currentUser: null, users: profiles });
           return;
         }
@@ -123,7 +131,7 @@ export function SupabaseAuthBridge({
         let profiles: UserPublic[] = [];
         try {
           [me, profiles] = await Promise.all([
-            fetchProfileById(sessionUserId),
+            fetchOwnProfile(sessionUserId),
             fetchAllProfiles(),
           ]);
         } catch (e) {
@@ -133,11 +141,11 @@ export function SupabaseAuthBridge({
           // Importante: não passar users:[me] de forma a apagar o catálogo —
           // applyRemoteSession agora mescla; mesmo assim enviamos o que der.
           try {
-            me = await fetchProfileById(sessionUserId);
+            me = await fetchOwnProfile(sessionUserId);
           } catch {
             /* ignore */
           }
-          if (me && mounted) {
+          if (me && isCurrent() && isEmailAllowed(me.email)) {
             applyRemoteSession({
               currentUser: me,
               users: [me],
@@ -146,29 +154,12 @@ export function SupabaseAuthBridge({
           return;
         }
 
-        if (!mounted) return;
-
-        if (!me) {
-          // Sessão Auth ok mas profile ainda não existe — não ejetar.
-          console.warn(
-            "[supabase-bridge] profile ausente para",
-            sessionUserId
-          );
-          useAuthStore.setState({
-            remoteMode: true,
-            currentUserId: sessionUserId,
-          });
-          return;
-        }
+        if (!isCurrent() || !me) return;
 
         if (me && !isEmailAllowed(me.email)) {
-          console.warn(
-            "[supabase-bridge] E-mail não autorizado durante o desenvolvimento:",
-            me.email
-          );
           const client = getSupabaseBrowser();
-          if (client) await client.auth.signOut();
           applyRemoteSession({ currentUser: null, users: profiles });
+          if (client) await client.auth.signOut();
           return;
         }
 
@@ -177,8 +168,10 @@ export function SupabaseAuthBridge({
           users: profiles.length ? profiles : [me],
         });
       } finally {
-        syncing.current = false;
-        if (mounted) setHydrated(true);
+        if (isCurrent()) {
+          syncingUserId = null;
+          setHydrated(true);
+        }
       }
     }
 

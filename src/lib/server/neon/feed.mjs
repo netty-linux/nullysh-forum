@@ -17,7 +17,9 @@ async function withViewer(pool, viewer, role, run) {
   }
 }
 
-export async function readFeed(pool, viewer, savedOnly = false, followingOnly = false, { postId = null, authorId = null } = {}) {
+/** @param {{ postId?: string | null, authorId?: string | null }} [destination] */
+export async function readFeed(pool, viewer, savedOnly = false, followingOnly = false, destination = {}) {
+  const { postId = null, authorId = null } = destination;
   return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
     const { rows } = await client.query(
       `SELECT post.id, post.title, post.author_name AS "authorName",
@@ -53,6 +55,7 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
        ) AS entry
        WHERE (NOT $2 OR bookmark.post_id IS NOT NULL)
          AND ($4::text IS NULL OR post.id = $4)
+         AND ($2 OR $4::text IS NOT NULL OR $5::text IS NOT NULL OR sandbox_feed.filter_muted(post.author_id))
          AND ($5::text IS NULL OR post.author_id = $5)
        ORDER BY entry.published_at DESC, entry.id`,
       [viewer, savedOnly, followingOnly, postId, authorId],
@@ -61,6 +64,21 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
   });
 }
 
+/** @returns {Promise<Array<{ id: string, authorId: string, authorName: string, content: string, createdAt: Date, likes: number, comments: number }>>} */
+export async function readDiscoveryPosts(pool, viewer) {
+  return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
+    const { rows } = await client.query(
+      `SELECT post.id, post.author_id AS "authorId", post.author_name AS "authorName",
+         post.title AS content, post.created_at AS "createdAt",
+         (SELECT count(*)::int FROM sandbox_feed.likes WHERE post_id = post.id) AS likes,
+         (SELECT count(*)::int FROM sandbox_feed.comments WHERE post_id = post.id) AS comments
+       FROM sandbox_feed.posts AS post
+       WHERE NOT post.vip_only AND post.community_id IS NULL AND sandbox_feed.filter_muted(post.author_id)
+       ORDER BY post.created_at DESC, post.id LIMIT 200`,
+    );
+    return rows;
+  });
+}
 export async function readNotifications(pool, viewer, filter = "all", includeHistoryState = false) {
   return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
     const { rows: [result] } = await client.query(

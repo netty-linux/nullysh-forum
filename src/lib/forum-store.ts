@@ -1,7 +1,11 @@
 "use client";
 
+import { canShowCommentQuote, normalizeCommentQuote, isQuoteablePost, type CommentQuote } from "@/lib/comment-quote";
+import { useBlockStore } from "@/lib/block-store";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { createForumPostStorage, forgetIndexedPostImage } from "./forum-post-storage";
+import { mediaDelete } from "./media-storage";
 import {
   isGhostComment,
   isGhostMessage,
@@ -14,7 +18,6 @@ import {
   notifyChatReaction,
   notifyComment,
   notifyCommentLike,
-  notifyDislike,
   notifyDm,
   notifyLike,
   notifyRepost,
@@ -33,6 +36,10 @@ import { uid } from "./utils";
 
 /** v6: música no post (estilo IG) */
 const FORUM_STORAGE_VERSION = 6;
+let forumHydration = Promise.resolve();
+const remoteCommentReads = new Map<string, { promise: Promise<boolean>; deleted: Set<string> }>();
+const remotePostReads = new Map<string, { promise: Promise<boolean>; invalidated: boolean }>();
+
 
 function normalizePost(p: Post): Post {
   const likedBy = (Array.isArray(p.likedBy) ? p.likedBy : []).filter(
@@ -47,6 +54,7 @@ function normalizePost(p: Post): Post {
   return {
     ...p,
     music: normalizePostMusic(p.music) ?? null,
+    quotedComment: normalizeCommentQuote(p.quotedComment),
     likes: likedBy.length,
     dislikes: dislikedBy.length,
     comments: p.comments ?? 0,
@@ -54,6 +62,29 @@ function normalizePost(p: Post): Post {
     dislikedBy,
     savedBy,
   };
+}
+
+// Preserve object identity when a refresh returns the same post so memoized cards
+// don't rerender and the durable cache isn't rewritten for a no-op poll.
+function samePostSnapshot(a: Post, b: Post) {
+  return (Object.keys(b) as Array<keyof Post>).every((key) => {
+    const one = a[key];
+    const two = b[key];
+    if (one === two) return true;
+    if (Array.isArray(one) && Array.isArray(two)) {
+      return one.length === two.length && one.every((entry, index) => entry === two[index]);
+    }
+    if (key === "quotedComment" && a.quotedComment && b.quotedComment) {
+      return a.quotedComment.postId === b.quotedComment.postId && a.quotedComment.commentId === b.quotedComment.commentId;
+    }
+    if (key === "music" && a.music && b.music) {
+      const oldMusic = a.music;
+      const nextMusic = b.music;
+      return (Object.keys(nextMusic) as Array<keyof PostMusic>)
+        .every((field) => oldMusic[field] === nextMusic[field]);
+    }
+    return false;
+  });
 }
 
 function normalizeComment(c: Comment): Comment {
@@ -76,6 +107,7 @@ interface ForumState {
   messages: ChatMessage[];
   reposts: PostRepost[];
   createPost: (data: {
+    quotedComment?: CommentQuote | null;
     authorId: string;
     authorName: string;
     authorAvatar: string;
@@ -95,10 +127,13 @@ interface ForumState {
   }) => Promise<Post>;
   /** Substitui/mescla posts remotos (fonte da verdade quando Supabase ativo) */
   hydratePosts: (posts: Post[]) => void;
+  loadPostById: (postId: string, revalidate?: boolean) => Promise<boolean>;
+  loadPostComments: (postId: string) => Promise<boolean>;
+  loadQuoteComment: (quote: CommentQuote) => Promise<boolean>;
+  removeRemoteComment: (commentId: string) => void;
   upsertPost: (post: Post) => void;
   removePostById: (postId: string) => void;
   toggleLike: (postId: string, userId: string) => Promise<void>;
-  toggleDislike: (postId: string, userId: string) => Promise<void>;
   toggleSave: (postId: string, userId: string) => void;
   hydrateComments: (comments: Comment[]) => void;
   hydrateReposts: (reposts: PostRepost[]) => void;
@@ -198,7 +233,18 @@ export const useForumStore = create<ForumState>()(
       reposts: [],
 
       createPost: async (data) => {
+        await forumHydration;
         const content = data.content.trim();
+        const quote = normalizeCommentQuote(data.quotedComment);
+        if (data.quotedComment && !quote) throw new Error("A origem da resposta é inválida.");
+        if (quote && !isSupabaseConfigured()) {
+          const live = get();
+          const original = live.posts.find((post) => post.id === quote.postId);
+          const comment = live.comments.find((item) => item.id === quote.commentId);
+          if (!canShowCommentQuote(quote, data.authorId, original, comment, useBlockStore.getState().isEitherBlocked)) {
+            throw new Error("A resposta de origem não está mais disponível.");
+          }
+        }
         const hashtag =
           data.hashtag?.replace(/^#/, "").toLowerCase() ||
           data.communityName
@@ -218,6 +264,7 @@ export const useForumStore = create<ForumState>()(
             authorAvatar: data.authorAvatar,
             authorAvatarUrl: data.authorAvatarUrl ?? null,
             content: content || " ",
+            quotedComment: quote,
             imageUrl: data.imageUrl ?? null,
             gifUrl: data.gifUrl?.trim() || null,
             location: data.location?.trim() || null,
@@ -239,7 +286,10 @@ export const useForumStore = create<ForumState>()(
           return post;
         }
 
-        // ── Modo local (dev sem Supabase) ───────────────────────
+        // Without a moderation backend, drafts may show an image but posts must not.
+        if (data.imageUrl != null) {
+          throw new Error("Fotos não podem ser publicadas sem moderação ativa. Seu rascunho foi mantido. Remova a foto para publicar só o texto.");
+        }
         const post: Post = {
           id: uid("post"),
           authorId: data.authorId,
@@ -250,7 +300,8 @@ export const useForumStore = create<ForumState>()(
           communityName: data.communityName,
           title: data.title?.trim() || undefined,
           content,
-          imageUrl: data.imageUrl ?? null,
+          quotedComment: quote,
+          imageUrl: null,
           gifUrl: data.gifUrl?.trim() || null,
           location: data.location?.trim() || null,
           music: normalizePostMusic(data.music),
@@ -264,7 +315,14 @@ export const useForumStore = create<ForumState>()(
           createdAt: new Date().toISOString(),
           vipOnly: data.vipOnly ?? false,
         };
-        set((s) => ({ posts: [post, ...s.posts] }));
+        const previous = get().posts;
+        try {
+          set({ posts: [post, ...previous] });
+        } catch {
+          // Zustand mutates memory before writing. Revert that mutation if durable storage failed.
+          try { set({ posts: previous }); } catch { /* The prior durable snapshot is intact. */ }
+          throw new Error("Não foi possível salvar o post neste navegador. Seu rascunho foi mantido.");
+        }
         return post;
       },
 
@@ -276,10 +334,19 @@ export const useForumStore = create<ForumState>()(
               new Date(b.createdAt).getTime() -
               new Date(a.createdAt).getTime()
           );
-        // Com Supabase, Postgres é a fonte da verdade — NÃO manter fantasmas
-        // post_* do localStorage (senão User A vê o post e User B não).
         if (isSupabaseConfigured()) {
-          set({ posts: normalized });
+          if (normalized.length === 0) return;
+          // A limited result is a window, never proof that absent rows were removed.
+          const byId = new Map(get().posts.map((post) => [post.id, post]));
+          let changed = false;
+          for (const post of normalized) {
+            const snapshot = byId.get(post.id);
+            const next = { ...post, savedBy: snapshot?.savedBy ?? post.savedBy };
+            if (snapshot && samePostSnapshot(snapshot, next)) continue;
+            byId.set(post.id, next);
+            changed = true;
+          }
+          if (changed) set({ posts: [...byId.values()] });
           return;
         }
         set((s) => {
@@ -297,7 +364,114 @@ export const useForumStore = create<ForumState>()(
         });
       },
 
+      loadPostById: async (postId, revalidate = false) => {
+        await forumHydration;
+        const cached = get().posts.find((post) => post.id === postId);
+        if (cached && (!revalidate || !isSupabaseConfigured() || postId.startsWith("post_"))) return true;
+        if (!isSupabaseConfigured() || postId.startsWith("post_")) return false;
+        const pending = remotePostReads.get(postId);
+        if (pending) return pending.promise;
+        const read = { invalidated: false, promise: Promise.resolve(false) };
+        read.promise = (async () => {
+          try {
+            const { fetchRemotePostById } = await import("@/lib/supabase/posts-service");
+            const post = await fetchRemotePostById(postId);
+            if (!post || read.invalidated) return false;
+            const current = get().posts.find((known) => known.id === postId);
+            if (!current) get().upsertPost(post);
+            else if (revalidate && current === cached) get().hydratePosts([post]);
+            return true;
+          } catch {
+            return false;
+          } finally {
+            remotePostReads.delete(postId);
+          }
+        })();
+        remotePostReads.set(postId, read);
+        return read.promise;
+      },
+
+      loadPostComments: async (postId) => {
+        await forumHydration;
+        if (!isSupabaseConfigured() || postId.startsWith("post_")) return true;
+        if (!get().posts.some((post) => post.id === postId)) return false;
+        const pending = remoteCommentReads.get(postId);
+        if (pending) return pending.promise;
+        const deleted = new Set<string>();
+        const snapshot = new Map(get().comments.filter((item) => item.postId === postId).map((item) => [item.id, item]));
+        const request = (async () => {
+          try {
+            const { fetchRemoteComments } = await import("@/lib/supabase/posts-service");
+            const comments = await fetchRemoteComments([postId]);
+            if (!get().posts.some((post) => post.id === postId)) return false;
+            if (!comments.length) return true;
+            set((s) => {
+              const byId = new Map(s.comments.map((item) => [item.id, item]));
+              for (const item of comments) {
+                // Keep edits and deletions received via realtime while the request was in flight.
+                if (item.postId !== postId || deleted.has(item.id) || byId.get(item.id) !== snapshot.get(item.id)) continue;
+                byId.set(item.id, normalizeComment(item));
+              }
+              return { comments: [...byId.values()] };
+            });
+            return true;
+          } catch {
+            return false;
+          } finally {
+            remoteCommentReads.delete(postId);
+          }
+        })();
+        remoteCommentReads.set(postId, { promise: request, deleted });
+        return request;
+      },
+
+      loadQuoteComment: async (quote) => {
+        await forumHydration;
+        if (!quote.commentId || !isSupabaseConfigured() || quote.postId.startsWith("post_")) return true;
+        const key = "quote:" + quote.postId + ":" + quote.commentId;
+        const pending = remoteCommentReads.get(key);
+        if (pending) return pending.promise;
+        const deleted = new Set<string>();
+        const snapshot = get().comments;
+        const request = (async () => {
+          try {
+            const { fetchRemoteCommentThread } = await import("@/lib/supabase/posts-service");
+            const comments = await fetchRemoteCommentThread(quote);
+            if (!isQuoteablePost(get().posts.find((post) => post.id === quote.postId))) return false;
+            set((state) => {
+              const index = new Map(state.comments.map((item) => [item.id, item]));
+              for (const item of comments) {
+                if (item.postId !== quote.postId || deleted.has(item.id) ||
+                    index.get(item.id) !== snapshot.find((known) => known.id === item.id)) continue;
+                index.set(item.id, normalizeComment(item));
+              }
+              return { comments: [...index.values()] };
+            });
+            return comments.some((item) => item.id === quote.commentId && !deleted.has(item.id));
+          } catch {
+            return false;
+          } finally {
+            remoteCommentReads.delete(key);
+          }
+        })();
+        remoteCommentReads.set(key, { promise: request, deleted });
+        return request;
+      },
+
+      removeRemoteComment: (commentId) => {
+        for (const request of remoteCommentReads.values()) request.deleted.add(commentId);
+        const found = get().comments.find((comment) => comment.id === commentId);
+        if (!found) return;
+        set((s) => ({
+          comments: s.comments.filter((comment) => comment.id !== commentId),
+          posts: s.posts.map((post) => post.id === found.postId
+            ? { ...post, comments: Math.max(0, post.comments - 1) }
+            : post),
+        }));
+      },
+
       upsertPost: (post) => {
+
         const n = normalizePost(post);
         set((s) => {
           const prev = s.posts.find((p) => p.id === n.id);
@@ -324,9 +498,12 @@ export const useForumStore = create<ForumState>()(
       },
 
       removePostById: (postId) => {
+        const read = remotePostReads.get(postId);
+        if (read) read.invalidated = true;
         set((s) => ({
           posts: s.posts.filter((p) => p.id !== postId),
           comments: s.comments.filter((c) => c.postId !== postId),
+          reposts: s.reposts.filter((r) => r.postId !== postId),
         }));
       },
 
@@ -367,7 +544,18 @@ export const useForumStore = create<ForumState>()(
 
       hydrateReposts: (reposts) => {
         if (isSupabaseConfigured()) {
-          set({ reposts });
+          if (!reposts.length) return;
+          const byActor = new Map(get().reposts.map((r) => [r.postId + ":" + r.userId, r]));
+          let changed = false;
+          for (const repost of reposts) {
+            const key = repost.postId + ":" + repost.userId;
+            const previous = byActor.get(key);
+            if (previous?.id === repost.id && previous.userName === repost.userName &&
+              previous.createdAt === repost.createdAt) continue;
+            byActor.set(key, repost);
+            changed = true;
+          }
+          if (changed) set({ reposts: [...byActor.values()] });
           return;
         }
         set((s) => {
@@ -387,8 +575,8 @@ export const useForumStore = create<ForumState>()(
           // Otimista
           set((s) => ({
             posts: s.posts.map((raw) => {
+              if (raw.id !== postId) return raw;
               const p = normalizePost(raw);
-              if (p.id !== postId) return p;
               if (wasLiked) {
                 return {
                   ...p,
@@ -448,8 +636,8 @@ export const useForumStore = create<ForumState>()(
         const wasLiked = !!before?.likedBy?.includes(userId);
         set((s) => ({
           posts: s.posts.map((raw) => {
+            if (raw.id !== postId) return raw;
             const p = normalizePost(raw);
-            if (p.id !== postId) return p;
             const liked = p.likedBy.includes(userId);
             const disliked = p.dislikedBy.includes(userId);
             if (liked) {
@@ -484,114 +672,11 @@ export const useForumStore = create<ForumState>()(
         }
       },
 
-      toggleDislike: async (postId, userId) => {
-        if (isSupabaseConfigured() && !postId.startsWith("post_")) {
-          const before = get().posts.find((p) => p.id === postId);
-          const wasDisliked = !!before?.dislikedBy?.includes(userId);
-          // Otimista
-          set((s) => ({
-            posts: s.posts.map((raw) => {
-              const p = normalizePost(raw);
-              if (p.id !== postId) return p;
-              if (wasDisliked) {
-                return {
-                  ...p,
-                  dislikes: Math.max(0, p.dislikes - 1),
-                  dislikedBy: p.dislikedBy.filter((id) => id !== userId),
-                };
-              }
-              return {
-                ...p,
-                dislikes: p.dislikes + 1,
-                dislikedBy: [
-                  ...p.dislikedBy.filter((id) => id !== userId),
-                  userId,
-                ],
-                likes: p.likedBy.includes(userId)
-                  ? Math.max(0, p.likes - 1)
-                  : p.likes,
-                likedBy: p.likedBy.filter((id) => id !== userId),
-              };
-            }),
-          }));
-          try {
-            const { toggleRemotePostDislike } = await import(
-              "@/lib/supabase/posts-service"
-            );
-            const remote = await toggleRemotePostDislike(postId);
-            if (remote.ok) {
-              set((s) => ({
-                posts: s.posts.map((p) =>
-                  p.id === postId
-                    ? {
-                        ...p,
-                        likes: remote.post.likes,
-                        likedBy: remote.post.likedBy,
-                        dislikes: remote.post.dislikes,
-                        dislikedBy: remote.post.dislikedBy,
-                      }
-                    : p
-                ),
-              }));
-            } else {
-              set((s) => ({
-                posts: s.posts.map((p) =>
-                  p.id === postId && before ? before : p
-                ),
-              }));
-              console.error("[toggleDislike] remote", remote.error);
-            }
-          } catch (e) {
-            console.error("[toggleDislike]", e);
-          }
-          return;
-        }
-
-        const before = get().posts.find((p) => p.id === postId);
-        const wasDisliked = !!before?.dislikedBy?.includes(userId);
-        set((s) => ({
-          posts: s.posts.map((raw) => {
-            const p = normalizePost(raw);
-            if (p.id !== postId) return p;
-            const disliked = p.dislikedBy.includes(userId);
-            const liked = p.likedBy.includes(userId);
-            if (disliked) {
-              return {
-                ...p,
-                dislikes: Math.max(0, p.dislikes - 1),
-                dislikedBy: p.dislikedBy.filter((id) => id !== userId),
-              };
-            }
-            return {
-              ...p,
-              dislikes: p.dislikes + 1,
-              dislikedBy: [...p.dislikedBy, userId],
-              likes: liked ? Math.max(0, p.likes - 1) : p.likes,
-              likedBy: liked
-                ? p.likedBy.filter((id) => id !== userId)
-                : p.likedBy,
-            };
-          }),
-        }));
-        if (!wasDisliked && before && before.authorId !== userId) {
-          const actor =
-            useAuthStore.getState().users.find((u) => u.id === userId)?.name ||
-            "Alguém";
-          notifyDislike({
-            postAuthorId: before.authorId,
-            actorId: userId,
-            actorName: actor,
-            postId,
-            excerpt: before.content.slice(0, 48),
-          });
-        }
-      },
-
       toggleSave: (postId, userId) => {
         set((s) => ({
           posts: s.posts.map((raw) => {
+            if (raw.id !== postId) return raw;
             const p = normalizePost(raw);
-            if (p.id !== postId) return p;
             const saved = p.savedBy.includes(userId);
             return {
               ...p,
@@ -628,10 +713,9 @@ export const useForumStore = create<ForumState>()(
           }
         }
 
-        set((s) => ({
-          posts: s.posts.filter((p) => p.id !== postId),
-          comments: s.comments.filter((c) => c.postId !== postId),
-        }));
+        get().removePostById(postId);
+        const imageRef = forgetIndexedPostImage(postId);
+        if (imageRef) void mediaDelete(imageRef);
         return { ok: true };
       },
 
@@ -1292,6 +1376,12 @@ export const useForumStore = create<ForumState>()(
     {
       name: "nullysh-forum",
       version: FORUM_STORAGE_VERSION,
+      storage: createForumPostStorage(),
+      onRehydrateStorage: () => {
+        let finish!: () => void;
+        forumHydration = new Promise<void>((resolve) => { finish = resolve; });
+        return () => finish();
+      },
       partialize: (s) => ({
         posts: s.posts,
         comments: s.comments,

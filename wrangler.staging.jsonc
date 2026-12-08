@@ -24,6 +24,7 @@
       "id": "327986716a0f46cda52f94de625449fc"
     }
   ],
+  "vars": { "NULLYSH_DISABLE_R2": "1" },
   "workers_dev": true,
   "preview_urls": false,
   "observability": {

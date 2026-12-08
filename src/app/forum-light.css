@@ -1,0 +1,62 @@
+/* Light mode covers the forum, including dialogs portaled outside its layout. */
+html[data-forum-theme="light"] {
+  --background: #f6f5f1;
+  --foreground: #222521;
+  --muted: #50554e;
+  --border: #dadbd3;
+  --surface: #eeefe8;
+  --surface-elevated: #fffefa;
+  --surface-float: #fffefa;
+  --ink: #222521;
+  --accent: #181b17;
+  --accent-fg: #fffdf6;
+  --text-primary: #222521;
+  --text-secondary: #535751;
+  --text-tertiary: #656b63;
+  --organic-canvas: #f6f5f1;
+  --organic-panel: #fffefa;
+  --organic-paper: #fcfbf7;
+  --organic-silver: #dedfd5;
+  --organic-ink: #222521;
+  --organic-ink-soft: #465044;
+  --organic-border: #dadbd3;
+  --organic-dot: #31453524;
+  --forum-rail: #fcfbf7;
+  color-scheme: light;
+}
+html[data-forum-theme="light"] .organic-shell {
+  background: radial-gradient(ellipse 66rem 32rem at 53% -9rem, #e8ede2 0%, transparent 87%), var(--organic-canvas);
+}
+html[data-forum-theme="light"] .organic-shell :is(.organic-rail, .organic-header),
+html[data-forum-theme="light"] .organic-shell .organic-rail > .bg-white,
+html[data-forum-theme="light"] .organic-shell .organic-rail > div > .bg-white {
+  background-color: var(--forum-rail);
+  border-color: var(--organic-border);
+}
+html[data-forum-theme="light"] .organic-shell .organic-nav-item[aria-current="page"] {
+  background-color: #e4ebe0;
+  color: #223a29;
+}
+html[data-forum-theme="light"] :where(input, textarea)::placeholder { color: var(--text-tertiary); opacity: 1; }
+html[data-forum-theme="light"] .post-action.text-neutral-400:not(:hover):not(:disabled) { color: var(--text-secondary); }
+html[data-forum-theme="light"] button[class~="bg-[var(--accent)]"][class~="text-[var(--accent-fg)]"]:disabled {
+  background-color: #e9eae3;
+  color: #5c6259;
+  opacity: 1;
+}
+
+/* Light cards need a deeper blue for toolbar icons and short labels. */
+html[data-forum-theme="light"] .organic-shell :is(button, svg).text-sky-500 { color: #146581; }
+
+/* Decorative section separators only. Keep card outlines and focus rings intact. */
+html:has(.organic-shell) {
+  --forum-hairline: rgb(27 30 24 / 0.065);
+}
+
+html.dark:has(.organic-shell) {
+  --forum-hairline: rgb(250 250 245 / 0.065);
+}
+
+html:has(.organic-shell) .forum-hairline.forum-hairline {
+  border-color: var(--forum-hairline);
+}

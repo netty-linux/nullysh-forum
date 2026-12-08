@@ -6,8 +6,8 @@ import { NeonPreviewNotifications, type PreviewNotification } from "@/components
 import { NeonPreviewSignOut } from "@/components/neon-preview-sign-out";
 import { Avatar } from "@/components/ui/avatar";
 import Link from "next/link";
-import { isNeonStaging } from "@/lib/neon-preview";
-import { readStagingFeed } from "@/lib/server/neon/staging";
+import { isHostedNeon, isNeonProduction } from "@/lib/neon-preview";
+import { readHostedNeonFeed } from "@/lib/server/neon/runtime";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -20,14 +20,15 @@ type PreviewFeed = {
   posts: PreviewFeedPost[];
 };
 
-export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false, notificationId }: { savedOnly?: boolean; followingOnly?: boolean; notificationId?: string }) {
+export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false, notificationId, postId }: { savedOnly?: boolean; followingOnly?: boolean; notificationId?: string; postId?: string }) {
   const requestHeaders = await headers();
   const url = new URL("http://127.0.0.1:3102/__neon-preview/feed");
   if (savedOnly) url.searchParams.set("view", "saved");
   if (followingOnly) url.searchParams.set("view", "following");
   if (notificationId !== undefined) url.searchParams.set("notification", notificationId);
-  const staging = isNeonStaging();
-  const result = staging ? await readStagingFeed(requestHeaders, url.searchParams) : null;
+  if (postId !== undefined) url.searchParams.set("post", postId);
+  const staging = isHostedNeon();
+  const result = staging ? await readHostedNeonFeed(requestHeaders, url.searchParams) : null;
   const response = staging ? null : await fetch(url, {
     cache: "no-store",
     headers: {
@@ -38,13 +39,13 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
 
   const status = result?.status ?? response?.status;
   if (status === 401) redirect("/login");
-  if (status === 404 && notificationId !== undefined) {
+  if (status === 404 && (notificationId !== undefined || postId !== undefined)) {
     return <EmptyState icon={<Avatar name="Nullysh Sandbox" size="sm" />} title="Destino indisponível" action={<Link href="/app" className="underline">Voltar ao feed</Link>} />;
   }
   if (status !== 200) throw new Error("Não foi possível carregar o feed de teste.");
   const data: PreviewFeed = result?.status === 200 ? result.feed : await response?.json();
   const { firstName, postLimit, posts, notifications, unreadCount, profileName } = data;
-  const showingDestination = notificationId !== undefined;
+  const showingDestination = notificationId !== undefined || postId !== undefined;
 
   return (
     <div className="organic-shell min-h-dvh">
@@ -57,6 +58,8 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
           >
             {savedOnly ? "Voltar ao feed" : "Salvos"}
           </Link>
+          {staging && <Link href="/app/populares" className="inline-flex min-h-10 items-center rounded-full px-[var(--space-3)] text-[var(--text-14)] font-medium hover:bg-[var(--surface)]">Explorar</Link>}
+          {staging && <Link href="/app/settings" className="inline-flex min-h-10 items-center rounded-full px-[var(--space-3)] text-[var(--text-14)] font-medium hover:bg-[var(--surface)]">Configurações</Link>}
           <NeonPreviewNotifications polling={staging} notifications={notifications} unreadCount={unreadCount} />
           <NeonPreviewSignOut />
         </nav>
@@ -66,12 +69,12 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
           {profileName ?? (showingDestination ? "Publicação" : savedOnly ? "Salvos" : "Sua Liberdade")}
         </h1>
         <p className="mb-[var(--space-5)] mt-[var(--space-2)] text-[var(--text-14)] text-[var(--text-secondary)]">
-          {showingDestination ? <Link href="/app" className="underline">Voltar ao feed</Link> : savedOnly ? "Publicações salvas nesta conta." : `Olá, ${firstName}. Você está no feed de teste.`}
+          {showingDestination ? <Link href="/app" className="underline">Voltar ao feed</Link> : savedOnly ? "Publicações salvas nesta conta." : isNeonProduction() ? `Olá, ${firstName}.` : `Olá, ${firstName}. Você está no feed de teste.`}
         </p>
         {!savedOnly && !showingDestination && <NeonPreviewComposer firstName={firstName} postLimit={postLimit} />}
         {!savedOnly && !showingDestination && (
           <nav aria-label="Tipo de feed" className="my-[var(--space-3)] flex gap-[var(--space-2)]">
-            {[{ href: "/app", label: "Para você", active: !followingOnly }, { href: "/app?view=following", label: "Seguindo", active: followingOnly }].map(({ href, label, active }) => (
+            {[{ href: "/app?view=all", label: "Para você", active: !followingOnly }, { href: "/app?view=following", label: "Seguindo", active: followingOnly }].map(({ href, label, active }) => (
               <Link
                 key={href}
                 href={href}
@@ -84,12 +87,13 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
           </nav>
         )}
         <NeonPreviewFeedList
-          key={notificationId ?? (savedOnly ? "saved" : followingOnly ? "following" : "all")}
+          key={notificationId ?? postId ?? (savedOnly ? "saved" : followingOnly ? "following" : "all")}
           polling={staging}
           posts={posts}
           savedOnly={savedOnly}
           followingOnly={followingOnly}
           notificationId={notificationId}
+          postId={postId}
           profileName={profileName}
         />
       </main>

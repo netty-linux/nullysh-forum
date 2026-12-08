@@ -1,93 +1,101 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { MotionConfig } from "motion/react";
+import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { useAuthStore } from "@/lib/auth-store";
+import { forumSettingsFor, useForumSettings } from "@/lib/forum-settings";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+  FORUM_COLOR_SCHEME, FORUM_THEME_KEY, isForumPath, parseForumTheme, resolveForumTheme,
+  type ForumTheme, type ForumThemePreference,
+} from "@/lib/forum-theme";
+import "./forum-motion.css";
 
-export type Theme = "light" | "dark";
+const ThemeContext = createContext<{
+  theme: ForumTheme;
+  preference: ForumThemePreference;
+  setPreference: (next: ForumThemePreference) => void;
+  toggle: () => void;
+  reduceMotion: boolean;
+  autoplayGifs: boolean;
+} | null>(null);
 
-type ThemeContextValue = {
-  theme: Theme;
-  setTheme: (t: Theme) => void;
-  toggleTheme: () => void;
-};
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
-
-const STORAGE_KEY = "nullysh-theme";
-
-function applyTheme(theme: Theme) {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  if (theme === "dark") {
-    root.classList.add("dark");
-    root.dataset.theme = "dark";
-    root.style.colorScheme = "dark";
-  } else {
-    root.classList.remove("dark");
-    root.dataset.theme = "light";
-    root.style.colorScheme = "light";
+function storedTheme(fallback: ForumThemePreference): ForumThemePreference {
+  try {
+    return parseForumTheme(localStorage.getItem(FORUM_THEME_KEY), fallback);
+  } catch {
+    return fallback;
   }
 }
 
-/** Toggle desativado: app fica em light. setTheme/toggle no-ops por enquanto. */
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("light");
-
-  useEffect(() => {
-    applyTheme("light");
-    try {
-      localStorage.setItem(STORAGE_KEY, "light");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  const setTheme = useCallback((_t: Theme) => {
-    // Tema escuro desativado — força light
-    setThemeState("light");
-    applyTheme("light");
-    try {
-      localStorage.setItem(STORAGE_KEY, "light");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    // Toggle desativado por enquanto
-    setThemeState("light");
-    applyTheme("light");
-    try {
-      localStorage.setItem(STORAGE_KEY, "light");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const value = useMemo(
-    () => ({ theme, setTheme, toggleTheme }),
-    [theme, setTheme, toggleTheme]
-  );
-
-  return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
-  );
+function applyTheme(theme: ForumTheme, forum: boolean) {
+  const html = document.documentElement;
+  const active = forum ? theme : "dark";
+  html.classList.toggle("dark", active === "dark");
+  html.dataset.theme = active;
+  if (forum) html.dataset.forumTheme = active;
+  else delete html.dataset.forumTheme;
 }
 
-export function useTheme() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error("useTheme must be used within ThemeProvider");
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const forum = isForumPath(pathname);
+  const userId = useAuthStore((s) => s.currentUserId);
+  const settings = useForumSettings((s) => forumSettingsFor(s.byAccount, userId));
+  const reduceMotion = forum && settings.reducedMotion;
+  const autoplayGifs = !forum || settings.autoplayGifs;
+  const choiceRef = useRef<ForumThemePreference>("dark");
+  const [preference, setChoice] = useState<ForumThemePreference>("dark");
+  const [theme, setTheme] = useState<ForumTheme>("dark");
+
+  useLayoutEffect(() => {
+    const media = window.matchMedia(FORUM_COLOR_SCHEME);
+    function apply(next: ForumThemePreference) {
+      choiceRef.current = next;
+      setChoice(next);
+      const resolved = resolveForumTheme(next, media.matches);
+      setTheme(resolved);
+      applyTheme(resolved, forum);
+    }
+    function sync() { apply(storedTheme(choiceRef.current)); }
+    function onStorage(event: StorageEvent) {
+      if (event.key === FORUM_THEME_KEY || event.key === null) apply(storedTheme("dark"));
+    }
+    function onSystem() {
+      if (choiceRef.current === "system") apply("system");
+    }
+    sync();
+    window.addEventListener("storage", onStorage);
+    media.addEventListener("change", onSystem);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      media.removeEventListener("change", onSystem);
+    };
+  }, [forum]);
+
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-forum-reduced-motion", reduceMotion);
+    return () => document.documentElement.removeAttribute("data-forum-reduced-motion");
+  }, [reduceMotion]);
+
+  function setPreference(next: ForumThemePreference) {
+    choiceRef.current = next;
+    try { localStorage.setItem(FORUM_THEME_KEY, next); } catch { /* Keep the choice for this session. */ }
+    const resolved = resolveForumTheme(next, window.matchMedia(FORUM_COLOR_SCHEME).matches);
+    applyTheme(resolved, forum);
+    setTheme(resolved);
+    setChoice(next);
   }
-  return ctx;
+
+  function toggle() { setPreference(theme === "light" ? "dark" : "light"); }
+
+  return <ThemeContext.Provider value={{ theme, preference, setPreference, toggle, reduceMotion, autoplayGifs }}>
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>{children}</MotionConfig>
+  </ThemeContext.Provider>;
+}
+
+export function useForumTheme() {
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error("useForumTheme requires ThemeProvider");
+  return context;
 }

@@ -162,9 +162,9 @@ export function CreateCommunityModal({
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }
+              reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }
             }
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className={cn(
               "pointer-events-auto relative z-10 flex w-full max-w-lg flex-col",
               "max-h-[min(92dvh,680px)] overflow-hidden",

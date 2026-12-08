@@ -540,12 +540,14 @@ export function ChatComposer({ placeholder, disabled, onSend }: Props) {
                   size={14}
                   className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
                 />
-                <input
-                  value={emojiQ}
-                  onChange={(e) => setEmojiQ(e.target.value)}
-                  placeholder="Buscar emoji (amor, fogo, brasil…)"
-                  className="h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50 py-2 pl-8 pr-3 text-[13px] dark:border-zinc-700 dark:bg-zinc-900"
-                />
+                <span className="field-control rounded-[var(--radius-lg)]">
+                  <input
+                    value={emojiQ}
+                    onChange={(e) => setEmojiQ(e.target.value)}
+                    placeholder="Buscar emoji (amor, fogo, brasil…)"
+                    className="h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50 py-2 pl-8 pr-3 text-[13px] dark:border-zinc-700 dark:bg-zinc-900"
+                  />
+                </span>
               </div>
               {!emojiResults && (
                 <div className="mb-2 flex gap-1 overflow-x-auto thin-scroll pb-0.5">
@@ -633,16 +635,18 @@ export function ChatComposer({ placeholder, disabled, onSend }: Props) {
                 size={14}
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
               />
-              <input
-                value={gifInput}
-                onChange={(e) => {
-                  setGifInput(e.target.value);
-                  // busca ao digitar (debounce no effect via gifQ)
-                  setGifQ(e.target.value);
-                }}
-                placeholder="Buscar qualquer GIF (ex.: gato, funny, success…)"
-                className="h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50 py-2 pl-8 pr-3 text-[13px] dark:border-zinc-700 dark:bg-zinc-900"
-              />
+              <span className="field-control rounded-[var(--radius-lg)]">
+                <input
+                  value={gifInput}
+                  onChange={(e) => {
+                    setGifInput(e.target.value);
+                    // busca ao digitar (debounce no effect via gifQ)
+                    setGifQ(e.target.value);
+                  }}
+                  placeholder="Buscar qualquer GIF (ex.: gato, funny, success…)"
+                  className="h-9 w-full rounded-lg border border-neutral-200 bg-neutral-50 py-2 pl-8 pr-3 text-[13px] dark:border-zinc-700 dark:bg-zinc-900"
+                />
+              </span>
             </div>
             <Button type="submit" size="sm" className="h-9 shrink-0 px-3">
               Buscar
@@ -857,14 +861,16 @@ export function ChatComposer({ placeholder, disabled, onSend }: Props) {
             onChange={(e) => onPickFile(e.target.files?.[0] || null)}
           />
 
-          <input
-            ref={inputRef}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder}
-            disabled={disabled || busy}
-            className="h-11 flex-1 rounded-[10px] border border-neutral-200 bg-[var(--surface)] px-3.5 text-sm text-neutral-950 placeholder:text-neutral-400 transition-[border-color,background-color,box-shadow] hover:border-neutral-300 focus:border-neutral-950 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-neutral-950/8 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500"
-          />
+          <span className="field-control flex-1 rounded-[var(--radius-lg)]">
+            <input
+              ref={inputRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={placeholder}
+              disabled={disabled || busy}
+              className="h-11 rounded-[10px] border border-neutral-200 bg-[var(--surface)] px-3.5 text-sm text-neutral-950 placeholder:text-neutral-400 transition-[border-color,background-color,box-shadow] hover:border-neutral-300 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 w-full"
+            />
+          </span>
 
           <Button
             type="submit"

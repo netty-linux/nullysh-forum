@@ -569,6 +569,7 @@ export function StoryComposer({ open, user, onClose, onCreated }: Props) {
                   <motion.button
                     type="button"
                     onClick={() => fileRef.current?.click()}
+                    transition={{ duration: 0.12, ease: "easeOut" }}
                     whileTap={reduce ? undefined : { scale: 0.98 }}
                     className={cn(
                       "group relative w-full max-w-sm overflow-hidden rounded-[1.75rem]",
@@ -767,8 +768,8 @@ export function StoryComposer({ open, user, onClose, onCreated }: Props) {
                         reduce ? { opacity: 0 } : { opacity: 0, y: 12 }
                       }
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 8 }}
-                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      exit={{ opacity: 0, y: 8, transition: { duration: 0.15, ease: "easeIn" } }}
+                      transition={{ duration: 0.22, ease: "easeOut" }}
                       className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-40 w-[min(100%-1.5rem,360px)] -translate-x-1/2"
                     >
                       <div className="flex items-center gap-2 rounded-2xl bg-black/70 p-2 shadow-2xl ring-1 ring-white/15 backdrop-blur-xl">
@@ -854,22 +855,24 @@ export function StoryComposer({ open, user, onClose, onCreated }: Props) {
                       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/50">
                         Texto
                       </p>
-                      <textarea
-                        ref={textInputRef}
-                        value={textDraft}
-                        onChange={(e) =>
-                          setTextDraft(e.target.value.slice(0, 140))
-                        }
-                        placeholder="Escreva algo…"
-                        rows={3}
-                        className="w-full resize-none rounded-2xl bg-white/10 px-4 py-3 text-base font-semibold text-white outline-none ring-1 ring-white/10 placeholder:text-white/35 focus:ring-white/30"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            commitText();
+                      <span className="field-control rounded-[var(--radius-xl)]">
+                        <textarea
+                          ref={textInputRef}
+                          value={textDraft}
+                          onChange={(e) =>
+                            setTextDraft(e.target.value.slice(0, 140))
                           }
-                        }}
-                      />
+                          placeholder="Escreva algo…"
+                          rows={3}
+                          className="w-full resize-none rounded-2xl bg-white/10 px-4 py-3 text-base font-semibold text-white ring-1 ring-white/10 placeholder:text-white/35"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              commitText();
+                            }
+                          }}
+                        />
+                      </span>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         {TEXT_COLORS.map((c) => (
                           <button
@@ -921,13 +924,15 @@ export function StoryComposer({ open, user, onClose, onCreated }: Props) {
                         Localização
                       </p>
                       <div className="flex gap-2">
-                        <input
-                          value={locationQuery}
-                          onChange={(e) => setLocationQuery(e.target.value)}
-                          placeholder="Buscar lugar…"
-                          autoFocus
-                          className="min-w-0 flex-1 rounded-2xl bg-white/10 px-4 py-3 text-sm text-white outline-none ring-1 ring-white/10 placeholder:text-white/35 focus:ring-white/30"
-                        />
+                        <span className="field-control min-w-0 flex-1 rounded-[var(--radius-xl)]">
+                          <input
+                            value={locationQuery}
+                            onChange={(e) => setLocationQuery(e.target.value)}
+                            placeholder="Buscar lugar…"
+                            autoFocus
+                            className="rounded-2xl bg-white/10 px-4 py-3 text-sm text-white ring-1 ring-white/10 placeholder:text-white/35 w-full"
+                          />
+                        </span>
                         <button
                           type="button"
                           onClick={useMyLocation}
@@ -1125,8 +1130,8 @@ function Sheet({
       className="absolute inset-x-0 bottom-0 z-50"
       initial={reduce ? { opacity: 0 } : { y: "100%" }}
       animate={reduce ? { opacity: 1 } : { y: 0 }}
-      exit={reduce ? { opacity: 0 } : { y: "100%" }}
-      transition={{ type: "spring", stiffness: 380, damping: 34 }}
+      exit={reduce ? { opacity: 0 } : { y: "100%", transition: { duration: 0.15, ease: "easeIn" } }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
     >
       <button
         type="button"

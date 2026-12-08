@@ -1,8 +1,10 @@
+import { requestModeratedPostImage } from "@/lib/post-image-moderation-client";
 /**
  * Posts multi-user no Supabase.
  * UI ainda usa o tipo `Post` / `Comment` do app; este módulo é a borda DB ↔ domínio.
  */
 
+import { normalizeCommentQuote, type CommentQuote } from "@/lib/comment-quote";
 import { lightenGifUrl } from "@/lib/gif-optimize";
 import { normalizePostMusic, postMusicToJson } from "@/lib/post-music";
 import type { Comment, Post, PostMusic } from "@/lib/types";
@@ -62,6 +64,7 @@ function rowToPost(row: PostWithAuthorRow | PostRow & { gif_url?: string | null 
     communityName: row.community_name || undefined,
     title: row.title || undefined,
     content: row.content || "",
+    quotedComment: normalizeCommentQuote({ postId: row.quoted_post_id, commentId: row.quoted_comment_id }),
     imageUrl,
     gifUrl,
     location: row.location,
@@ -108,42 +111,90 @@ export function rowToComment(row: CommentRow): Comment {
   };
 }
 
-export async function fetchRemotePosts(limit = 80): Promise<Post[]> {
+const POST_WITH_AUTHOR = "*,profiles:author_id(id,name,avatar,avatar_url)";
+export const REMOTE_POST_PAGE_SIZE = 20;
+
+export type RemotePostCursor = { createdAt: string; id: string };
+
+function cursorFilter({ createdAt, id }: RemotePostCursor) {
+  // PostgREST or() is a raw filter. Only accept schema-valid timestamp/uuid
+  // literals; the cursor is derived from returned rows, never the URL.
+  const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/i;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!timestamp.test(createdAt) || !Number.isFinite(Date.parse(createdAt)) || !uuid.test(id)) {
+    throw new Error("Cursor de postagens inválido.");
+  }
+  return "created_at.lt." + createdAt + ",and(created_at.eq." + createdAt + ",id.lt." + id + ")";
+}
+
+async function readRemotePostRows(limit: number, cursor?: RemotePostCursor, signal?: AbortSignal) {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabaseBrowser();
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Conexão com o fórum indisponível.");
 
-  const { data, error } = await supabase
-    .from("posts")
-    .select(
-      `
-      *,
-      profiles:author_id (
-        id,
-        username,
-        name,
-        avatar,
-        avatar_url,
-        is_vip,
-        role
-      )
-    `
-    )
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    console.error("[posts] fetchRemotePosts", error);
-    const plain = await supabase
-      .from("posts")
-      .select("*")
+  const filter = cursor && cursorFilter(cursor);
+  function query(client: NonNullable<typeof supabase>, select: string) {
+    let q = client.from("posts").select(select)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(limit);
-    if (plain.error || !plain.data) return [];
-    return (plain.data as PostRow[]).map(rowToPost);
+    if (filter) q = q.or(filter);
+    if (signal) q = q.abortSignal(signal);
+    return q;
   }
 
-  return ((data || []) as PostWithAuthorRow[]).map(rowToPost);
+  let result = await query(supabase, POST_WITH_AUTHOR);
+  // Older deployments may lack the embed relationship or selected profile
+  // columns. Don't double traffic on authentication, abort or network errors.
+  if (result.error && ["PGRST200", "PGRST201", "42703"].includes(result.error.code) && !signal?.aborted) {
+    result = await query(supabase, "*");
+  }
+  if (result.error || !result.data) throw new Error("Não foi possível carregar as postagens.");
+  return result.data as unknown as PostWithAuthorRow[];
+}
+
+/** Stable, paired keyset cursor. Look ahead one row without rendering it. */
+export async function fetchRemotePostPage(cursor?: RemotePostCursor, signal?: AbortSignal) {
+  const rows = await readRemotePostRows(REMOTE_POST_PAGE_SIZE + 1, cursor, signal);
+  const visible = rows.slice(0, REMOTE_POST_PAGE_SIZE);
+  const last = visible.at(-1);
+  return {
+    posts: visible.map(rowToPost),
+    nextCursor: rows.length > visible.length && last
+      ? { createdAt: last.created_at, id: last.id }
+      : null,
+  };
+}
+
+/** Kept for legacy callers and used only with explicit limits. */
+export async function fetchRemotePosts(limit = 80): Promise<Post[]> {
+  return (await readRemotePostRows(limit)).map(rowToPost);
+}
+
+/** Direct links are not limited by the initial feed window. RLS still applies. */
+export async function fetchRemotePostById(postId: string): Promise<Post | null> {
+  if (!isSupabaseConfigured()) return null;
+  const supabase = getSupabaseBrowser();
+  if (!supabase) throw new Error("Conexão com o fórum indisponível.");
+
+  const { data, error } = await supabase.from("posts").select("*").eq("id", postId).maybeSingle();
+  if (error) throw new Error("Não foi possível carregar a postagem.");
+  return data ? rowToPost(data as PostRow) : null;
+}
+
+export async function fetchRemoteCommentThread(quote: CommentQuote): Promise<Comment[]> {
+  const supabase = getSupabaseBrowser();
+  if (!isSupabaseConfigured() || !supabase || !quote.commentId) return [];
+  async function byId(client: NonNullable<typeof supabase>, id: string) {
+    const { data, error } = await client.from("comments").select("*").eq("post_id", quote.postId).eq("id", id).maybeSingle();
+    if (error) throw new Error("Não foi possível carregar a resposta de origem.");
+    return data ? rowToComment(data as CommentRow) : null;
+  }
+  const target = await byId(supabase, quote.commentId);
+  if (!target) return [];
+  if (!target.parentId) return [target];
+  const parent = await byId(supabase, target.parentId);
+  return parent ? [parent, target] : [];
 }
 
 export async function fetchRemoteComments(
@@ -151,7 +202,7 @@ export async function fetchRemoteComments(
 ): Promise<Comment[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabaseBrowser();
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Conexão com o fórum indisponível.");
 
   let q = supabase
     .from("comments")
@@ -165,13 +216,13 @@ export async function fetchRemoteComments(
 
   const { data, error } = await q;
   if (error) {
-    console.error("[posts] fetchRemoteComments", error);
-    return [];
+    throw new Error("Não foi possível carregar os comentários.");
   }
   return ((data || []) as CommentRow[]).map(rowToComment);
 }
 
 export type CreateRemotePostInput = {
+  quotedComment?: CommentQuote | null;
   authorId: string;
   authorName: string;
   authorAvatar: string;
@@ -205,9 +256,12 @@ export async function insertRemotePost(
   const gifUrl = input.gifUrl?.trim()
     ? lightenGifUrl(input.gifUrl.trim())
     : null;
+  if (gifUrl) return { ok: false, error: "GIFs aguardam verificação de mídia no servidor. Remova o GIF para publicar; seu rascunho foi mantido." };
   const imageUrl = input.imageUrl ?? null;
   const music = normalizePostMusic(input.music);
-  if (!content && !gifUrl && !imageUrl && !music) {
+  const quote = normalizeCommentQuote(input.quotedComment);
+  if (input.quotedComment && !quote) return { ok: false, error: "A origem da resposta é inválida." };
+  if (!content && !gifUrl && !imageUrl && !music && !quote?.commentId) {
     return { ok: false, error: "Conteúdo vazio" };
   }
 
@@ -230,6 +284,10 @@ export async function insertRemotePost(
     vip_only: !!input.vipOnly,
     hashtag: input.hashtag?.replace(/^#/, "").toLowerCase() || null,
   };
+  if (quote) {
+    insert.quoted_post_id = quote.postId;
+    if (quote.commentId) insert.quoted_comment_id = quote.commentId;
+  }
   if (music) {
     insert.music = postMusicToJson(music);
   }
@@ -243,6 +301,11 @@ export async function insertRemotePost(
       error: "Sessão Supabase ausente. Saia e entre de novo.",
     };
   }
+  if (imageUrl && !gifUrl) {
+    const moderation = await requestModeratedPostImage(imageUrl, session.access_token);
+    if (!moderation.ok) return moderation;
+    insert.image_url = moderation.imageUrl;
+  }
   if (session.user.id !== input.authorId) {
     insert.author_id = session.user.id;
   }
@@ -255,6 +318,10 @@ export async function insertRemotePost(
 
   if (error || !data) {
     console.error("[posts] insertRemotePost", error);
+
+    if (quote && (error?.code === "PGRST204" || error?.code === "42703") && /quoted_(?:post|comment)_id/.test(error.message || "")) {
+      return { ok: false, error: "Citações ainda não estão disponíveis no servidor. Seu rascunho foi mantido." };
+    }
 
     // Retry sem music se coluna ainda não migrada
     if (
@@ -468,11 +535,12 @@ export type RemoteRepost = {
 };
 
 export async function fetchRemoteReposts(
-  postIds?: string[]
+  postIds?: string[],
+  signal?: AbortSignal
 ): Promise<RemoteRepost[]> {
   if (!isSupabaseConfigured()) return [];
   const supabase = getSupabaseBrowser();
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Conexão com o fórum indisponível.");
 
   let q = supabase
     .from("post_reposts")
@@ -484,10 +552,10 @@ export async function fetchRemoteReposts(
     q = q.in("post_id", postIds);
   }
 
+  if (signal) q = q.abortSignal(signal);
   const { data, error } = await q;
   if (error || !data) {
-    console.error("[posts] fetchRemoteReposts", error);
-    return [];
+    throw new Error("Não foi possível carregar as repostagens.");
   }
 
   return (data as Array<Record<string, unknown>>).map((r) => ({
@@ -583,6 +651,7 @@ export async function insertRemoteComment(
   const gifUrl = input.gifUrl?.trim()
     ? lightenGifUrl(input.gifUrl.trim())
     : null;
+  if (gifUrl) return { ok: false, error: "GIFs em comentários aguardam verificação de mídia no servidor. Você ainda pode enviar texto." };
   if (!content && !gifUrl) {
     return { ok: false, error: "Comentário vazio" };
   }
@@ -676,15 +745,12 @@ export async function fetchRemoteNotifications(
 
   const { data, error } = await supabase
     .from("notifications")
-    .select("*")
+    .select("id,user_id,type,title,body,href,actor_id,actor_name,read,created_at,dedupe_key")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(80);
 
-  if (error || !data) {
-    console.error("[notifications] fetch", error);
-    return [];
-  }
+  if (error || !data) throw new Error("Não foi possível carregar as notificações.");
 
   return (data as Array<Record<string, unknown>>).map((r) => ({
     id: String(r.id),
@@ -701,22 +767,23 @@ export async function fetchRemoteNotifications(
   }));
 }
 
-export async function markRemoteNotificationsRead(
-  userId: string
-): Promise<void> {
+export async function markRemoteNotificationsRead(userId: string, ids: readonly string[]): Promise<void> {
   const supabase = getSupabaseBrowser();
-  if (!supabase) return;
-  await supabase
+  if (!supabase || !ids.length) return;
+  const { error } = await supabase
     .from("notifications")
     .update({ read: true })
     .eq("user_id", userId)
-    .eq("read", false);
+    .eq("read", false)
+    .in("id", ids);
+  if (error) throw new Error("Não foi possível marcar as notificações como lidas.");
 }
 
-export async function clearRemoteNotifications(userId: string): Promise<void> {
+export async function clearRemoteNotifications(userId: string, ids: readonly string[]): Promise<void> {
   const supabase = getSupabaseBrowser();
-  if (!supabase) return;
-  await supabase.from("notifications").delete().eq("user_id", userId);
+  if (!supabase || !ids.length) return;
+  const { error } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", ids);
+  if (error) throw new Error("Não foi possível limpar o histórico.");
 }
 
 export async function deleteRemoteComment(

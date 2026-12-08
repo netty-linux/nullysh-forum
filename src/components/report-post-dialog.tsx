@@ -123,9 +123,9 @@ export function ReportPostDialog({
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={
-              reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }
+              reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }
             }
-            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className={cn(
               "relative z-10 flex max-h-[min(90dvh,640px)] w-full max-w-md flex-col",
               "overflow-hidden rounded-2xl border-2 border-[#1f1f1f] bg-white",
@@ -134,7 +134,7 @@ export function ReportPostDialog({
             )}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex shrink-0 items-start gap-3 border-b border-neutral-100 px-5 py-4 dark:border-zinc-800">
+            <div className="flex shrink-0 items-start gap-3 border-b forum-hairline px-5 py-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
                 <Flag size={20} weight="fill" />
               </div>
@@ -143,11 +143,11 @@ export function ReportPostDialog({
                   id="report-title"
                   className="text-[15px] font-bold tracking-tight text-[#1f1f1f] dark:text-zinc-50"
                 >
-                  {done ? "Denúncia enviada" : "Denunciar postagem"}
+                  {done ? "Denúncia registrada neste navegador" : "Denunciar postagem"}
                 </h2>
                 <p className="mt-1 text-[13px] leading-relaxed text-neutral-500">
                   {done
-                    ? "Obrigado. Nossa equipe vai revisar este conteúdo."
+                    ? "Este registro é apenas local. Ele não foi enviado para uma equipe de moderação."
                     : "Conte por que este post viola as regras da comunidade."}
                 </p>
               </div>
@@ -198,13 +198,15 @@ export function ReportPostDialog({
                   <label className="mb-1.5 block text-xs font-semibold text-neutral-500">
                     Detalhes (opcional)
                   </label>
-                  <textarea
-                    value={note}
-                    onChange={(e) => setNote(e.target.value.slice(0, 400))}
-                    rows={3}
-                    placeholder="Contexto extra para a moderação…"
-                    className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm outline-none focus:border-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                  />
+                  <span className="field-control rounded-[var(--radius-xl)]">
+                    <textarea
+                      value={note}
+                      onChange={(e) => setNote(e.target.value.slice(0, 400))}
+                      rows={3}
+                      placeholder="Contexto de teste. Não inclua dados sensíveis."
+                      className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    />
+                  </span>
                 </div>
 
                 {error && (
@@ -221,7 +223,7 @@ export function ReportPostDialog({
                     Cancelar
                   </Button>
                   <Button type="button" onClick={submit} disabled={loading}>
-                    {loading ? "Enviando…" : "Enviar denúncia"}
+                    {loading ? "Salvando…" : "Registrar denúncia"}
                   </Button>
                 </div>
               </div>

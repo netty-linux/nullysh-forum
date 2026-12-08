@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="170" viewBox="0 0 190 170">
+<defs>
+  <linearGradient id="silver" x1="0" y1=".1" x2="1" y2=".9"><stop stop-color="#bdced0"/><stop offset=".5" stop-color="#809ca5"/><stop offset="1" stop-color="#526974"/></linearGradient>
+  <linearGradient id="cargo" x2=".75" y2="1"><stop stop-color="#a9b3ac"/><stop offset=".58" stop-color="#7d8787"/><stop offset="1" stop-color="#5d696d"/></linearGradient>
+  <linearGradient id="skin" x1=".1" y1=".9" x2=".85" y2="0"><stop stop-color="#d79877"/><stop offset=".64" stop-color="#f0b891"/><stop offset="1" stop-color="#f5c6a2"/></linearGradient>
+</defs>
+<!-- Far sleeve follows the long reach; only the fingers meet the upper ledge. -->
+<path fill="#dca183" d="m149 43 7-4q2-2 5-1l9 1q3 1 2 3l-5 1 3 2q1 2-3 3h-10l-6 4Z"/>
+<path fill="#536670" d="M91 40q10-2 22 7l15 8 24-12 5 7-24 17q-6 5-13 2L98 58Z"/>
+<path fill="#33464d" d="m146 46 6-3 5 7-6 4Z"/>
+<path d="m114 51 13 9 21-12" fill="none" stroke="#90a3a4" stroke-width="1" stroke-linecap="round"/>
+<!-- Upper foot takes the load: thigh rises, shin runs cleanly down to the shelf. -->
+<path fill="#536065" d="M69 89c10-1 16 2 22 2l13-16q4-5 11-3 6 2 8 8l4 27-13 3-6-20-13 20q-5 8-16 8l-16-5Z"/>
+<path fill="#87928e" d="M78 91q8 1 13 0l14-15q7-6 12 0 4 4 5 10l2 17-8 2-8-18-13 18q-6 8-13 8l-9-6Z"/>
+<path fill="#a4aca2" d="m104 77 8-4 7 6 1 9-9 3-5-8-8 6Z"/>
+<path d="m112 80 6 2m-6 12 4 10m-25-7 10-11" fill="none" stroke="#d1d5c7" stroke-opacity=".6" stroke-width="1.1" stroke-linecap="round"/>
+<path fill="#74827e" d="m113 104 12-3 3 8-13 4Z"/>
+<path fill="#e2e0d5" d="m115 108 10-2 7 4 11 0q5 1 6 5l-30 2q-4 0-4-4Z"/>
+<path d="m118 116 30-1m-22-5 7 1" fill="none" stroke="#555b52" stroke-width="1.6" stroke-linecap="round"/>
+<path d="m134 111 4 0" stroke="#d1af57" stroke-width="2.1" stroke-linecap="round"/>
+<!-- Lower leg has a single weight line from pelvis to planted heel. -->
+<path fill="url(#cargo)" d="M59 88c10 2 21 5 28 8l-2 12q-2 9-12 16l-16 12-9 17-13-4 9-24 14-17q-4-9 1-20Z"/>
+<path fill="#6c7976" d="m64 109 13-7 6 8-14 15-12 4-2-8Z"/>
+<path fill="#98a499" d="m62 111 13-7 4 5-14 9-7 2Z"/>
+<path d="m59 120 5 5 12-9m-31 18 9-6m-11 17 6-3" fill="none" stroke="#d1d9cc" stroke-opacity=".65" stroke-width="1.2" stroke-linecap="round"/>
+<path fill="#677572" d="m35 145 14 5-2 6-13-3Z"/>
+<path fill="#e8e5da" d="m35 151 11 2 5 5 13 1q5 1 5 5l-34 1q-4-1-4-4Z"/>
+<path fill="#9daba6" d="m36 157 10 1 3-2 4 3-5 3H34Z"/>
+<path d="M33 164q16 1 35-1m-18-4 5 1" fill="none" stroke="#555b52" stroke-width="1.55" stroke-linecap="round"/>
+<path d="m56 160 5 0" stroke="#d1af57" stroke-width="2.2" stroke-linecap="round"/>
+<!-- Hood folded over the shoulders so the original face stays visible. -->
+<path fill="#43565f" d="M82 33q-8-5-13 1-6 7-2 16l10 7 23-8 4-10-9 2Z"/>
+<path fill="#2f414b" d="M70 38q4-6 10-2l9 9 12-5-2 6-16 6q-10-3-13-14Z"/>
+<path fill="#f3bb95" d="m83 30 14 1 1 13-2 7-16-3 3-9Z"/>
+<path fill="url(#silver)" d="M79 43q10 5 19-2l9 4q6 7 3 17l-12 4-6 18-3 17q-11 7-24 4l-14-7 4-16 6-23q5-12 18-16Z"/>
+<path fill="#41555f" d="M96 44q3 8 1 15L84 98q-10 3-21-1l-9-5-3 6 14 7q13 3 24-4l4-18 7-19 10-2q3-11-3-17l-8-4Z"/>
+<path d="M81 44q4 5 8 6m10-5-8 31-4 18m-31-2q10 7 23 6" fill="none" stroke="#e4e8db" stroke-width="1.35" stroke-linecap="round"/>
+<path d="m70 78-6 10m32-31-1 5" stroke="#dbd59b" stroke-width="1.55" stroke-linecap="round"/>
+<!-- Near sleeve ends in a cuff; the fingertips and amber watch still read at banner scale. -->
+<path fill="url(#skin)" d="m117 80 9 0 6-3 11 2q2 1 1 3l-8 0-3 4-15 4Z"/>
+<path fill="url(#silver)" d="M69 46q11-2 17 11l9 16 8 8 17-2 2 10-20 6q-6 1-11-3L75 80Q61 69 62 56q0-7 7-10Z"/>
+<path fill="#4c626b" d="m73 67 18 14 10 6 18-5 3 7-20 6q-6 1-11-3L75 80q-6-5-9-10Z"/>
+<path fill="#233942" d="m116 80 5-1 2 10-5 1Z"/>
+<path d="m123 80 1 6" stroke="#d1af57" stroke-width="2" stroke-linecap="round"/>
+<path d="m71 54 5-2m55 31 6-3 4 1" fill="none" stroke="#bd8069" stroke-width=".85" stroke-linecap="round"/>
+<!-- Original home face, hair and optical frame, tipped toward the top ledge. -->
+<g transform="translate(52 1) scale(.175) rotate(-9 237 150)">
+
+<path fill="#d79877" d="M197 139q2-64 47-92 47-25 84 8 25 19 34 58l2 28q10 19-10 34-33 33-92 41-30 4-48-26z"/>
+ <path fill="#f5c6a2" d="M194 131q2-57 47-84 46-26 85 7 25 22 32 59 0 7 6 14 7 12-8 20l-4 15q-18 28-75 44-26 8-49-3-34-18-34-72z"/>
+ <path fill="#edaa88" opacity=".72" d="M279 143q14-16 29-9 8 6 3 14-9 12-24 11-11-2-8-16z"/>
+ <path fill="#242329" d="M302 102q7-3 11 7t-2 13q-6 3-11-7t2-13zm34-9q5-3 9 5t-1 10q-5 3-8-5t0-10z"/>
+ <path d="M311 135q10 2 22-8" stroke="#ad5d57" stroke-width="3" stroke-linecap="round" fill="none"/>
+ <!-- Undercut and paper-cut side sweep -->
+ <path fill="#925f43" d="M161 154q-12-59 27-93 21-17 67-26l9 62-31 74-21 38q-26 8-50-15z"/>
+ <path d="M168 128l38-30m-37 44 30-23m-27 35 23-18m-18 32 12-9" stroke="#bb8763" opacity=".65" stroke-width="3" stroke-linecap="round"/>
+ <path fill="#3a271f" d="M129 152q-17-22-12-46 6-28 43-50l-33 3q27-28 65-33l-20-8q42-15 65-8l-10-9q47 0 62 15 41-2 61 27l-16-6q19 17 24 40-28-37-70-28-20 40-61 65-21 14-31 50l-21-9-11 18-5-28-20 16 7-28z"/>
+ <path fill="#56392c" d="M137 110q25-60 108-71 36-5 51 8-49-6-88 29-32 27-53 43z"/>
+ <path fill="#80533b" d="M142 102q39-58 113-66 27-4 37 8-42-5-67 8-48 18-83 50z"/>
+ <path fill="#624333" d="M189 51q50-31 104-26 21 4 34 16-29-14-77-5z"/>
+ <path fill="#f5c29e" d="M230 142q-20-4-26 13-6 19 12 28 15 7 24-8l7-17z"/>
+ <path d="M214 167q4-15 17-7" stroke="#cb896d" stroke-width="3" fill="none" stroke-linecap="round"/>
+ <circle cx="222" cy="178" r="3.5" fill="#b6d8ae"/>
+ <!-- Translucent smart glasses, drawn to the three-quarter view -->
+ <g id="smart-glasses">
+  <defs>
+   <linearGradient id="crystal-rim" x1="0" y1="0" x2=".18" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#faf7ed"/><stop offset=".55" stop-color="#c5d0cd"/><stop offset="1" stop-color="#879c9d"/>
+   </linearGradient>
+   <linearGradient id="crystal-lens" x2=".22" y2="1">
+    <stop stop-color="#efff62" stop-opacity=".68"/><stop offset=".62" stop-color="#cbff12" stop-opacity=".50"/><stop offset="1" stop-color="#a4db16" stop-opacity=".46"/>
+   </linearGradient>
+  </defs>
+  <!-- Clear temple with the graphite electronics visible inside -->
+  <path d="M226 148 281 111q5-4 9-1l4 5-61 36q-6 3-7-3z" fill="#b9cccb" fill-opacity=".85" stroke="#59676d" stroke-width="1.4"/>
+  <path d="m234 146 47-30 5-2" fill="none" stroke="#3a4650" stroke-width="3" stroke-linecap="round"/>
+  <path d="m232 146 48-32" fill="none" stroke="#f7f4e9" stroke-width="1.4" stroke-linecap="round" opacity=".83"/>
+  <!-- The bridge and far lens are foreshortened toward the nose -->
+  <path d="M326 101q4-8 12-8" fill="none" stroke="#6c7778" stroke-width="5.6" stroke-linecap="round"/>
+  <path d="M326 99q5-7 12-8" fill="none" stroke="#f3eee2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M338 87q7-5 14-3 4 1 6 8 2 9-3 15-5 5-11 3-5-2-8-10-3-9 2-13z" fill="url(#crystal-lens)" stroke="#637073" stroke-width="4.2"/>
+  <path d="M338 87q7-5 14-3 4 1 6 8 2 9-3 15-5 5-11 3-5-2-8-10-3-9 2-13z" fill="none" stroke="url(#crystal-rim)" stroke-width="2.4"/>
+  <path d="M337 90q6-7 16-5" fill="none" stroke="#3c464d" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Near lens and subtle glass reflections -->
+  <path d="M284 108q10-12 26-17 13-4 19 5 8 11 3 22-5 12-17 16-11 4-19-2-9-6-13-15-2-5 1-9z" fill="url(#crystal-lens)" stroke="#647477" stroke-width="5"/>
+  <path d="M284 108q10-12 26-17 13-4 19 5 8 11 3 22-5 12-17 16-11 4-19-2-9-6-13-15-2-5 1-9z" fill="none" stroke="url(#crystal-rim)" stroke-width="3.4"/>
+  <path d="M286 108q13-13 29-16 8-1 12 3" fill="none" stroke="#303941" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M298 103q9-6 17-7m-18 29q4 5 9 5" fill="none" stroke="#fffcf2" stroke-width="1.65" stroke-linecap="round" opacity=".84"/>
+  <circle cx="285.5" cy="111.5" r="4.7" fill="#333e47" stroke="#d5dedb" stroke-width="1.3"/>
+  <circle cx="285.5" cy="111.5" r="1.9" fill="#121821"/>
+  <circle cx="286.25" cy="110.8" r=".85" fill="#96c3da"/>
+ </g>
+</g></svg>

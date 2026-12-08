@@ -18,6 +18,12 @@
       "service": "nullysh-forum"
     }
   ],
+  "hyperdrive": [
+    {
+      "binding": "NEON_PRODUCTION_DB",
+      "id": "55a44c2e95344fdb81e730b7a582daa6"
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "NULLYSH_DATA",

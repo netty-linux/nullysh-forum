@@ -80,3 +80,5 @@ node scripts/design-audit.mjs before   # ou after
 ```
 
 Screenshots em `./design-audit/{before,after}/`.
+
+Nunca deixe o outline padrão do navegador em inputs e textareas. Remova o outline do campo e aplique o estado de foco no container com :focus-within, usando borda sutil e box-shadow suave que respeitem o border-radius. Mantenha um indicador de foco visível por acessibilidade, mas nunca uma borda branca grossa e quadrada.

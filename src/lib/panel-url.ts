@@ -18,13 +18,6 @@ export const ADMIN_TAB_TO_PANEL: Record<string, string> = {
   history: "/history",
   users: "/members",
   members: "/members",
-  nullpass: "/nullpass",
-  "nullysh-pay": "/pay",
-  pay: "/pay",
-  trails: "/trails",
-  events: "/events",
-  materials: "/materials",
-  videos: "/videos",
 };
 
 export function panelPathForAdminTab(tab: string | null | undefined): string {

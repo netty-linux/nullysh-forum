@@ -54,29 +54,56 @@ function mapAuthError(message: string): string {
   return message || "Erro de autenticação.";
 }
 
-export async function fetchProfileById(
-  id: string
-): Promise<UserPublic | null> {
+const PUBLIC_PROFILE_FIELDS = [
+  "id", "name", "username", "bio", "avatar", "avatar_url", "banner_url",
+  "banner_fit", "avatar_frame", "role", "is_vip", "is_verified", "interests",
+  "goals", "seeking_mentorship", "offering_mentorship", "mentor_topics",
+  "links", "favorite_tracks", "badges_unlocked", "badge_equipped", "created_at",
+  "updated_at",
+].join(",");
+
+function mapPublicProfile(row: Omit<ProfileRow, "email">): UserPublic {
+  return profileRowToUser({
+    ...row,
+    username: row.username || normalizeUsername(row.name).slice(0, 24) || "user",
+    email: "",
+  });
+}
+
+export async function fetchProfileById(id: string): Promise<UserPublic | null> {
+  const supabase = getSupabaseBrowser();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("profiles_public")
+    .select(PUBLIC_PROFILE_FIELDS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return null;
+  return mapPublicProfile(data as unknown as Omit<ProfileRow, "email">);
+}
+
+/** The ID is supplied only from the current Supabase Auth session. */
+export async function fetchOwnProfile(sessionUserId: string): Promise<UserPublic | null> {
   const supabase = getSupabaseBrowser();
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("profiles")
-    .select("*")
-    .eq("id", id)
+    .select(`${PUBLIC_PROFILE_FIELDS},email`)
+    .eq("id", sessionUserId)
     .maybeSingle();
   if (error || !data) return null;
-  return profileRowToUser(data as ProfileRow);
+  return profileRowToUser(data as unknown as ProfileRow);
 }
 
 export async function fetchAllProfiles(): Promise<UserPublic[]> {
   const supabase = getSupabaseBrowser();
   if (!supabase) return [];
   const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
+    .from("profiles_public")
+    .select(PUBLIC_PROFILE_FIELDS)
     .order("created_at", { ascending: true });
   if (error || !data) return [];
-  return (data as ProfileRow[]).map(profileRowToUser);
+  return (data as unknown as Omit<ProfileRow, "email">[]).map(mapPublicProfile);
 }
 
 export async function supabaseRegister(input: {
@@ -135,14 +162,14 @@ export async function supabaseRegister(input: {
           password: input.password,
         });
         if (loginTry.data.user && !loginTry.error) {
-          const existing = await fetchProfileById(loginTry.data.user.id);
+          const existing = await fetchOwnProfile(loginTry.data.user.id);
           if (existing) {
             // garante nome
             await supabase
               .from("profiles")
               .update({ name, avatar: initials(name) || "U" })
               .eq("id", loginTry.data.user.id);
-            const refreshed = await fetchProfileById(loginTry.data.user.id);
+            const refreshed = await fetchOwnProfile(loginTry.data.user.id);
             return { ok: true, user: refreshed || existing };
           }
         }
@@ -195,7 +222,7 @@ export async function supabaseRegister(input: {
       }
     }
 
-    const profile = await fetchProfileById(data.user.id);
+    const profile = await fetchOwnProfile(data.user.id);
     if (!profile) {
       return {
         ok: false,
@@ -230,7 +257,7 @@ export async function supabaseLogin(
     if (!data.user) {
       return { ok: false, error: "E-mail ou senha incorretos." };
     }
-    const profile = await fetchProfileById(data.user.id);
+    const profile = await fetchOwnProfile(data.user.id);
     if (!profile) {
       return {
         ok: false,
@@ -343,7 +370,7 @@ export async function supabaseUpdateProfile(
     data = pickSelfEditableProfile(data);
 
     // Perfil atual (para não reenviar e-mail/senha iguais)
-    const current = await fetchProfileById(userId);
+    const current = await fetchOwnProfile(userId);
 
     // 1) Mídia primeiro (data URL → Storage) — não deve falhar por senha
     let avatarUrl = data.avatarUrl;
@@ -485,7 +512,7 @@ export async function supabaseUpdateProfile(
 
     if (error) return { ok: false, error: error.message };
 
-    const profile = await fetchProfileById(userId);
+    const profile = await fetchOwnProfile(userId);
     if (!profile) return { ok: false, error: "Perfil não encontrado." };
 
     // Merge emblemas do payload (se o DB ainda não devolve as colunas)
@@ -539,9 +566,9 @@ export async function supabaseGetSessionUser(): Promise<UserPublic | null> {
     const { data: sess } = await supabase.auth.getSession();
     const uid = sess.session?.user?.id;
     if (!uid) return null;
-    return fetchProfileById(uid);
+    return fetchOwnProfile(uid);
   }
-  return fetchProfileById(userData.user.id);
+  return fetchOwnProfile(userData.user.id);
 }
 
 export async function supabaseSetVerified(

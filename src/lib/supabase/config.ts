@@ -9,12 +9,21 @@
  * (transaction mode), nunca 5432 direto.
  */
 
-export const SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
-  "https://rijnjymmivsftkjnhnup.supabase.co";
+// Local development is offline by default, even with an older .env.local.
+export const LOCAL_DEV_MODE =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_NULLYSH_ENABLE_SUPABASE_DEV !== "true";
 
-export const SUPABASE_ANON_KEY =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
+export const SUPABASE_URL = LOCAL_DEV_MODE
+  ? ""
+  : process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
+    (process.env.NODE_ENV === "development"
+      ? ""
+      : "https://rijnjymmivsftkjnhnup.supabase.co");
+
+export const SUPABASE_ANON_KEY = LOCAL_DEV_MODE
+  ? ""
+  : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
 
 /** true quando a anon key está configurada no ambiente */
 export function isSupabaseConfigured(): boolean {

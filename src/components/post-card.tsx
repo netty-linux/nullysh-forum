@@ -1,5 +1,14 @@
 "use client";
 
+import { RepostOptions } from "@/components/repost-options";
+import { PostCommentSurface } from "@/components/post-comment-surface";
+import { FeedRecommendationActions, FeedRecommendationExplanation } from "@/components/feed-recommendation-menu";
+import { CommentQuoteCard } from "@/components/comment-quote-card";
+import { useBlockStore } from "@/lib/block-store";
+import { COMPOSE_QUOTED_COMMENT_EVENT, canShowCommentQuote, isQuoteablePost, normalizeCommentQuote } from "@/lib/comment-quote";
+import type { FeedRecommendation } from "@/lib/feed-recommendation";
+import styles from "./post-comment-surface.module.css";
+import { FORUM_FEATURES } from "@/lib/forum-features";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ForwardPostModal } from "@/components/forward-post-modal";
 import { LazyGif } from "@/components/lazy-gif";
@@ -25,65 +34,102 @@ import {
   type GifItem,
 } from "@/lib/giphy";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import type { Post } from "@/lib/types";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { Comment, Post, PostRepost } from "@/lib/types";
 import { cn, formatRelative } from "@/lib/utils";
 import {
+  Repeat,
   ArrowBendUpLeft,
   BookmarkSimple,
   ChatCircle,
-  CrownSimple,
   DotsThree,
   DownloadSimple,
   Flag,
   Gif,
   Heart,
+  LinkSimple,
   Lock,
   MagnifyingGlass,
   MapPin,
   PaperPlaneTilt,
-  Repeat,
+  Quotes,
   ShareNetwork,
   SpinnerGap,
-  ThumbsDown,
   Trash,
   X,
 } from "@phosphor-icons/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const MAX_COMMENT = 400;
+const menuItemClass = cn(
+  styles.menuItem,
+  "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[var(--text-13)] font-medium",
+  "text-[var(--text-primary)] transition hover:bg-[var(--surface)]"
+);
 
-export function PostCard({
+
+const EMPTY_COMMENTS: Comment[] = [];
+const commentIndexes = new WeakMap<Comment[], Map<string, Comment[]>>();
+function commentsByPost(all: Comment[]) {
+  let index = commentIndexes.get(all);
+  if (!index) {
+    index = new Map();
+    for (const comment of all) {
+      const list = index.get(comment.postId);
+      if (list) list.push(comment);
+      else index.set(comment.postId, [comment]);
+    }
+    commentIndexes.set(all, index);
+  }
+  return index;
+}
+
+const repostIndexes = new WeakMap<PostRepost[], Map<string, Set<string>>>();
+function usersWhoReposted(all: PostRepost[], postId: string) {
+  let index = repostIndexes.get(all);
+  if (!index) {
+    index = new Map();
+    for (const repost of all) {
+      const users = index.get(repost.postId);
+      if (users) users.add(repost.userId);
+      else index.set(repost.postId, new Set([repost.userId]));
+    }
+    repostIndexes.set(all, index);
+  }
+  return index.get(postId);
+}
+
+export const PostCard = memo(function PostCard({
   post,
   repostMeta,
   focusCommentId,
   forceOpenComments,
   highlight,
+  recommendation,
 }: {
   post: Post;
   /** Quando o card aparece por repost no feed/perfil */
-  repostMeta?: { userId: string; userName: string; createdAt: string };
+  repostMeta?: { id?: string; userId: string; userName: string; createdAt: string };
   /** Abre e destaca um comentário (deep-link de notificação) */
   focusCommentId?: string | null;
   forceOpenComments?: boolean;
   highlight?: boolean;
+  recommendation?: FeedRecommendation;
 }) {
   const { user, isVip } = useAuth();
   const toggleLike = useForumStore((s) => s.toggleLike);
-  const toggleDislike = useForumStore((s) => s.toggleDislike);
   const toggleSave = useForumStore((s) => s.toggleSave);
   const deletePost = useForumStore((s) => s.deletePost);
   const addComment = useForumStore((s) => s.addComment);
   const deleteComment = useForumStore((s) => s.deleteComment);
   const toggleCommentLike = useForumStore((s) => s.toggleCommentLike);
   const toggleRepost = useForumStore((s) => s.toggleRepost);
-  const isReposted = useForumStore((s) => s.isReposted);
-  const repostCount = useForumStore((s) => s.repostCount);
-  const allComments = useForumStore((s) => s.comments);
-  const reposts = useForumStore((s) => s.reposts);
+  const loadPostComments = useForumStore((s) => s.loadPostComments);
+  const loadQuoteComment = useForumStore((s) => s.loadQuoteComment);
+  const repostActors = useForumStore((s) => usersWhoReposted(s.reposts, post.id));
   const users = useAuthStore((s) => s.users);
-  void reposts;
 
   const author = users.find((u) => u.id === post.authorId);
   const isOwner = !!user && user.id === post.authorId;
@@ -97,16 +143,15 @@ export function PostCard({
   const locked = post.vipOnly && !isVip;
   const showMenu = (canDelete || canReport) && !locked;
   const likedBy = post.likedBy ?? [];
-  const dislikedBy = post.dislikedBy ?? [];
   const savedBy = post.savedBy ?? [];
   const liked = user ? likedBy.includes(user.id) : false;
-  const disliked = user ? dislikedBy.includes(user.id) : false;
   const saved = user ? savedBy.includes(user.id) : false;
-  const dislikes = post.dislikes ?? 0;
   const avatarSrc = author?.avatarUrl ?? post.authorAvatarUrl ?? null;
 
   const [pop, setPop] = useState(false);
   const [openComments, setOpenComments] = useState(false);
+  const [commentAttempt, retryComments] = useState(0);
+  const [commentRead, setCommentRead] = useState<{ key: string; ok: boolean } | null>(null);
   const [draft, setDraft] = useState("");
   /** Comentário alvo da resposta (id do comentário clicado) */
   const [replyToId, setReplyToId] = useState<string | null>(null);
@@ -124,25 +169,95 @@ export function PostCard({
   const [reportOpen, setReportOpen] = useState(false);
   const [forwardOpen, setForwardOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [explainRecommendation, setExplainRecommendation] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [repostPop, setRepostPop] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const commentTrigger = useRef<HTMLButtonElement>(null);
+  const nextMenuFocus = useRef<"first" | "last">("first");
+  const menuId = useId();
+  const commentsId = useId();
+  const repostPending = useRef(false);
+  const [copyState, setCopyState] = useState<{ copied: boolean; url: string } | null>(null);
   const reduce = useReducedMotion();
 
-  const reposted =
-    !!user && isReposted(post.id, user.id);
-  const nReposts = repostCount(post.id);
+  const reposted = Boolean(user && repostActors?.has(user.id));
+  const nReposts = repostActors?.size ?? 0;
+  const domId = repostMeta
+    ? "repost-" + (repostMeta.id ?? (encodeURIComponent(repostMeta.userId) + ":" + encodeURIComponent(post.id)))
+    : "post-" + post.id;
+  const commentPrefix = repostMeta ? domId + ":comment-" : "comment-";
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const items = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+    if (items?.length) (nextMenuFocus.current === "last" ? items[items.length - 1] : items[0]).focus({ preventScroll: true });
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
-    function onDoc(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
+    function onDoc(e: PointerEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("pointerdown", onDoc);
+    return () => document.removeEventListener("pointerdown", onDoc);
   }, [menuOpen]);
+
+  useEffect(() => {
+    if (!copyState?.copied) return;
+    const timeout = window.setTimeout(() => setCopyState(null), 2500);
+    return () => window.clearTimeout(timeout);
+  }, [copyState]);
+
+  function closeOptions(returnFocus = true) {
+    setMenuOpen(false);
+    if (returnFocus) menuTrigger.current?.focus({ preventScroll: true });
+  }
+
+  function onOptionsKey(event: KeyboardEvent<HTMLDivElement>) {
+    const { key } = event;
+    if (key === "Escape" && menuOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeOptions();
+      return;
+    }
+    if (key === "Tab" && menuOpen) {
+      // Continue browser tab order from the menu button.
+      closeOptions();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return;
+    if (!menuOpen && (key === "Home" || key === "End")) return;
+    event.preventDefault();
+    if (!menuOpen) {
+      nextMenuFocus.current = key === "ArrowUp" ? "last" : "first";
+      setMenuOpen(true);
+      return;
+    }
+    const root = menuRef.current;
+    if (!root) return;
+    const items = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
+    if (!items.length) return;
+    const current = items.findIndex((node) => node === event.target);
+    const index = key === "Home" ? 0 : key === "End" ? items.length - 1
+      : key === "ArrowDown" ? (current + 1) % items.length
+      : (current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length);
+    items[index]?.focus({ preventScroll: true });
+  }
+
+  async function copyPostLink() {
+    closeOptions();
+    const url = new URL("/app", window.location.origin);
+    url.searchParams.set("post", post.id);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setCopyState({ copied: true, url: url.href });
+    } catch {
+      setCopyState({ copied: false, url: url.href });
+    }
+  }
 
   // Deep-link: abre comentários
   useEffect(() => {
@@ -151,29 +266,46 @@ export function PostCard({
     }
   }, [forceOpenComments, focusCommentId]);
 
+  const cachedCount = useForumStore((s) => commentsByPost(s.comments).get(post.id)?.length ?? 0);
+  const cachedThread = useForumStore((s) => openComments && !locked
+    ? commentsByPost(s.comments).get(post.id) ?? EMPTY_COMMENTS
+    : EMPTY_COMMENTS);
   const postComments = useMemo(
-    () =>
-      allComments
-        .filter((c) => c.postId === post.id)
-        .sort(
-          (a, b) =>
-            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-        ),
-    [allComments, post.id]
+    () => cachedThread === EMPTY_COMMENTS ? EMPTY_COMMENTS : [...cachedThread].sort(
+      (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
+    ), [cachedThread]
   );
+
+  const remoteComments = isSupabaseConfigured() && !post.id.startsWith("post_");
+  const commentReadKey = post.id + ":" + commentAttempt;
+  const commentsLoading = remoteComments && commentRead?.key !== commentReadKey;
+  const commentsFailed = remoteComments && commentRead?.key === commentReadKey && !commentRead.ok;
+  useEffect(() => {
+    if (!openComments || locked || !remoteComments) return;
+    let live = true;
+    void loadPostComments(post.id).then((ok) => {
+      if (live) setCommentRead({ key: commentReadKey, ok });
+    });
+    return () => { live = false; };
+  }, [commentReadKey, loadPostComments, locked, openComments, post.id, remoteComments]);
+
+  useEffect(() => {
+    const source = normalizeCommentQuote({ postId: post.id, commentId: focusCommentId });
+    if (source?.commentId && openComments && !locked && remoteComments && isQuoteablePost(post)) void loadQuoteComment(source);
+  }, [focusCommentId, openComments, locked, remoteComments, post, loadQuoteComment]);
 
   // Deep-link: rola até o comentário
   useEffect(() => {
     if (!focusCommentId || !openComments) return;
     const t = window.setTimeout(() => {
-      const el = document.getElementById(`comment-${focusCommentId}`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const el = document.getElementById(commentPrefix + focusCommentId);
+      el?.scrollIntoView({ behavior: reduce ? "instant" : "smooth", block: "center" });
     }, 280);
     return () => window.clearTimeout(t);
-  }, [focusCommentId, openComments, postComments]);
+  }, [focusCommentId, openComments, postComments, commentPrefix, reduce]);
 
   // Contador real do store (não depende só do número seed no post)
-  const commentCount = Math.max(post.comments, postComments.length);
+  const commentCount = Math.max(post.comments, cachedCount);
 
   function onLike() {
     if (!user || locked) return;
@@ -184,17 +316,13 @@ export function PostCard({
     void toggleLike(post.id, user.id);
   }
 
-  function onDislike() {
-    if (!user || locked) return;
-    void toggleDislike(post.id, user.id);
-  }
-
   function onRepost() {
-    if (!user || locked) return;
+    if (!user || locked || repostPending.current) return;
     if (user.id === post.authorId) {
       setError("Você não pode repostar o próprio post.");
       return;
     }
+    repostPending.current = true;
     void (async () => {
       const res = await toggleRepost(post.id, user.id, user.name);
       if (!res.ok) {
@@ -206,7 +334,7 @@ export function PostCard({
         window.setTimeout(() => setRepostPop(false), 400);
       }
       setError("");
-    })();
+    })().catch(() => setError("Não foi possível atualizar o repost.")).finally(() => { repostPending.current = false; });
   }
 
   function onDeleteComment(commentId: string) {
@@ -228,13 +356,13 @@ export function PostCard({
 
   function requestDelete() {
     if (!user || !canDelete || deleting || trashing) return;
-    setMenuOpen(false);
+    closeOptions();
     setConfirmDelete(true);
   }
 
   function requestReport() {
     if (!user || !canReport) return;
-    setMenuOpen(false);
+    closeOptions();
     setReportOpen(true);
   }
 
@@ -277,13 +405,41 @@ export function PostCard({
     }, delay);
   }
 
+  function closeComments() {
+    setOpenComments(false);
+    setReplyToId(null);
+    setReplyToName(null);
+    setGifPanelOpen(false);
+    setError("");
+  }
+
+  const quoteBlocked = useBlockStore((state) => Boolean(user && state.isEitherBlocked(user.id, post.authorId)));
+  const canQuoteRepost = Boolean(user && !isOwner && !locked && isQuoteablePost(post) && !quoteBlocked);
+
+  function quoteRepost() {
+    const reference = normalizeCommentQuote({ postId: post.id });
+    if (!reference || !canQuoteRepost || !user || useBlockStore.getState().isEitherBlocked(user.id, post.authorId)) return;
+    window.dispatchEvent(new CustomEvent(COMPOSE_QUOTED_COMMENT_EVENT, { detail: reference }));
+  }
+
+  function mayQuote(comment: Comment) {
+    const reference = normalizeCommentQuote({ postId: post.id, commentId: comment.id });
+    return Boolean(!locked && reference && canShowCommentQuote(reference, user?.id, post, comment, useBlockStore.getState().isEitherBlocked));
+  }
+
+  function quoteComment(comment: Comment) {
+    const reference = normalizeCommentQuote({ postId: post.id, commentId: comment.id });
+    if (!reference || !mayQuote(comment)) return;
+    closeComments();
+    window.dispatchEvent(new CustomEvent(COMPOSE_QUOTED_COMMENT_EVENT, { detail: reference }));
+  }
+
   function toggleComments() {
     if (locked) return;
-    setOpenComments((v) => !v);
-    setError("");
-    if (openComments) {
-      setReplyToId(null);
-      setReplyToName(null);
+    if (openComments) closeComments();
+    else {
+      setError("");
+      setOpenComments(true);
     }
   }
 
@@ -364,7 +520,6 @@ export function PostCard({
         setReplyToId(null);
         setReplyToName(null);
         setError("");
-        setOpenComments(true);
       } catch (e) {
         setError(
           e instanceof Error ? e.message : "Não foi possível comentar."
@@ -401,7 +556,6 @@ export function PostCard({
         setReplyToId(null);
         setReplyToName(null);
         setError("");
-        setOpenComments(true);
       } catch (e) {
         setError(
           e instanceof Error ? e.message : "Não foi possível enviar o GIF."
@@ -449,13 +603,15 @@ export function PostCard({
       transition={
         trashing
           ? { duration: 0.48, ease: [0.4, 0, 0.2, 1] }
-          : { type: "spring", stiffness: 400, damping: 32 }
+          : { duration: 0.2, ease: "easeOut" }
       }
-      id={`post-${post.id}`}
+      id={domId}
+      data-feed-entry={post.id}
+      data-feed-kind={repostMeta ? "repost" : "post"}
       style={{ transformOrigin: "top right" }}
       className={cn(
-        "rounded-2xl border border-neutral-200/90 bg-white p-4 sm:p-5",
-        "shadow-[0_1px_2px_rgb(0_0_0/0.04)]",
+        "organic-surface p-4 sm:p-5",
+        menuOpen && "relative z-20",
         locked && "relative overflow-hidden",
         trashing && "pointer-events-none z-10",
         highlight &&
@@ -531,6 +687,9 @@ export function PostCard({
                     {author?.isVerified && <VerifiedBadge size={14} />}
                   </Link>
                 </ProfileHoverCard>
+                {repostMeta && (
+                  <Link href={`/app?post=${encodeURIComponent(post.id)}`} className="text-xs text-[var(--text-secondary)] underline-offset-2 hover:underline">Original</Link>
+                )}
                 {post.vipOnly && <VipBadge />}
                 <span className="text-xs text-neutral-400">
                   · {formatRelative(post.createdAt)}
@@ -538,84 +697,70 @@ export function PostCard({
               </div>
 
               {showMenu && (
-                <div className="relative shrink-0" ref={menuRef}>
+                <div className="relative shrink-0" ref={menuRef} onKeyDown={onOptionsKey}>
                   <button
+                    ref={menuTrigger}
                     type="button"
-                    onClick={() => setMenuOpen((v) => !v)}
+                    onClick={() => {
+                      nextMenuFocus.current = "first";
+                      setMenuOpen((v) => !v);
+                    }}
                     disabled={deleting || trashing}
                     className={cn(
-                      "inline-flex h-8 w-8 items-center justify-center rounded-full",
-                      "text-neutral-400 transition",
-                      "hover:bg-neutral-100 hover:text-[#1f1f1f]",
+                      styles.optionsButton,
+                      "inline-flex items-center justify-center rounded-full",
+                      "text-neutral-400 transition hover:bg-neutral-100 hover:text-[#1f1f1f]",
                       "dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
-                      menuOpen &&
-                        "bg-neutral-100 text-[#1f1f1f] dark:bg-zinc-800",
+                      menuOpen && "bg-neutral-100 text-[#1f1f1f] dark:bg-zinc-800",
                       (deleting || trashing) && "pointer-events-none opacity-40"
                     )}
                     aria-label="Opções do post"
                     aria-expanded={menuOpen}
                     aria-haspopup="menu"
+                    aria-controls={menuOpen ? menuId : undefined}
                     title="Opções"
                   >
-                    <DotsThree size={20} weight="bold" />
+                    <DotsThree size={20} weight="bold" aria-hidden />
                   </button>
-
-                  <AnimatePresence>
-                    {menuOpen && (
-                      <motion.div
-                        initial={
-                          reduce ? false : { opacity: 0, y: -4, scale: 0.98 }
-                        }
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={reduce ? undefined : { opacity: 0, y: -4 }}
-                        transition={{ duration: 0.15 }}
-                        role="menu"
-                        className={cn(
-                          "absolute right-0 top-full z-20 mt-1 min-w-[10.5rem] overflow-hidden",
-                          "rounded-xl border border-neutral-200/90 bg-white py-1",
-                          "shadow-[0_8px_28px_-8px_rgb(0_0_0/0.28)]",
-                          "dark:border-zinc-700 dark:bg-zinc-900"
-                        )}
-                      >
-                        {canReport && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={requestReport}
-                            className={cn(
-                              "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] font-semibold",
-                              "text-[#1f1f1f] transition hover:bg-neutral-50",
-                              "dark:text-zinc-100 dark:hover:bg-zinc-800"
-                            )}
-                          >
-                            <Flag
-                              size={16}
-                              weight="bold"
-                              className="shrink-0 text-amber-600"
-                            />
-                            Denunciar
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={requestDelete}
-                            disabled={deleting || trashing}
-                            className={cn(
-                              "flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] font-semibold",
-                              "text-red-600 transition hover:bg-red-50",
-                              "dark:text-red-400 dark:hover:bg-red-950/40",
-                              (deleting || trashing) && "opacity-50"
-                            )}
-                          >
-                            <Trash size={16} weight="bold" className="shrink-0" />
-                            Apagar
-                          </button>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  {menuOpen && (
+                    <div
+                      id={menuId}
+                      role="menu"
+                      aria-label="Opções do post"
+                      className={cn(
+                        styles.menu,
+                        "absolute right-0 top-full z-20 mt-1 min-w-44 overflow-hidden",
+                        "rounded-xl border border-neutral-200/90 bg-white py-1 dark:border-zinc-700 dark:bg-zinc-900"
+                      )}
+                    >
+                      <button type="button" role="menuitem" tabIndex={-1}
+                        onClick={() => void copyPostLink()} className={menuItemClass}>
+                        <LinkSimple size={16} weight="bold" aria-hidden /> Copiar link
+                      </button>
+                      {recommendation && !isOwner && !locked && (
+                        <FeedRecommendationActions recommendation={recommendation} closeMenu={closeOptions}
+                          onExplain={() => { closeOptions(); setExplainRecommendation(true); }} itemClassName={menuItemClass} />
+                      )}
+                      {canReport && (
+                        <button type="button" role="menuitem" tabIndex={-1}
+                          onClick={requestReport} className={menuItemClass}>
+                          <Flag size={16} weight="bold" className="shrink-0 text-amber-600" aria-hidden /> Denunciar
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button type="button" role="menuitem" tabIndex={-1}
+                          onClick={requestDelete} disabled={deleting || trashing}
+                          className={cn(menuItemClass, "text-red-600 dark:text-red-400")}>
+                          <Trash size={16} weight="bold" className="shrink-0" aria-hidden /> Apagar
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {copyState?.copied && (
+                    <span role="status" className="pointer-events-none absolute right-0 top-full z-20 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] shadow-sm">
+                      Link copiado.
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -638,6 +783,10 @@ export function PostCard({
             )}
 
             {/* GIF — LazyGif (MP4/WebP leve + IO, sem original pesado) */}
+            {!locked && post.quotedComment && (
+              <CommentQuoteCard key={post.quotedComment.postId + ":" + post.quotedComment.commentId} quote={post.quotedComment} />
+            )}
+
             {post.gifUrl && !locked && (
               <div className="mt-3 flex justify-start">
                 <LazyGif
@@ -683,23 +832,6 @@ export function PostCard({
                       <DownloadSimple size={15} weight="bold" />
                       {downloading ? "Baixando…" : "Baixar"}
                     </button>
-                  ) : !locked ? (
-                    <Link
-                      href="/pricing"
-                      className={cn(
-                        "inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20",
-                        "bg-black/70 px-3 text-[11px] font-bold text-white/90 shadow-md backdrop-blur-sm",
-                        "transition hover:bg-black"
-                      )}
-                      title="Download exclusivo VIP"
-                    >
-                      <CrownSimple
-                        size={13}
-                        weight="fill"
-                        className="text-amber-300"
-                      />
-                      VIP baixar
-                    </Link>
                   ) : null}
                 </ProtectedMedia>
               </div>
@@ -717,16 +849,28 @@ export function PostCard({
               </p>
             )}
 
+            {copyState && !copyState.copied && (
+              <div className="mt-2 space-y-1 text-xs text-[var(--text-secondary)]">
+                <span role="status">Copie o link da publicação:</span>
+                <span className="field-control">
+                  <input readOnly aria-label="Link da publicação" value={copyState.url}
+                    onFocus={(event) => event.currentTarget.select()}
+                    className="block w-full rounded-md border border-[var(--border)] bg-[var(--surface)] p-2" />
+                </span>
+              </div>
+            )}
+
             {error && !openComments && (
               <p className="mt-2 text-xs font-medium text-red-600">{error}</p>
             )}
 
-            {/* Ações: like · dislike · comentário · (espaço) · salvar por último */}
-            <div className="mt-3 flex items-center gap-0.5 border-t border-neutral-100 pt-2.5 dark:border-zinc-800 sm:gap-1">
+            {/* Curtir, comentar e repostar */}
+            <div className="mt-3 flex items-center gap-0.5 border-t forum-hairline pt-2.5 sm:gap-1">
               <motion.button
                 type="button"
                 disabled={!user || locked}
                 onClick={onLike}
+                transition={{ duration: 0.12, ease: "easeOut" }}
                 whileTap={
                   !user || locked || reduce ? undefined : { scale: 0.88 }
                 }
@@ -734,7 +878,8 @@ export function PostCard({
                 aria-label={liked ? "Remover curtida" : "Curtir"}
                 aria-pressed={liked}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold sm:px-3",
+                  styles.primaryAction,
+                  "post-action px-2.5 py-1.5 text-sm font-semibold sm:px-3",
                   "transition-colors duration-200",
                   liked
                     ? "bg-red-50 text-red-600 dark:bg-red-950/30"
@@ -752,49 +897,26 @@ export function PostCard({
                 <span className="tabular-nums">{post.likes}</span>
               </motion.button>
 
-              <motion.button
-                type="button"
-                disabled={!user || locked}
-                onClick={onDislike}
-                whileTap={
-                  !user || locked || reduce ? undefined : { scale: 0.88 }
-                }
-                title="Não gostei"
-                aria-label={disliked ? "Remover dislike" : "Não gostei"}
-                aria-pressed={disliked}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold sm:px-3",
-                  "transition-colors duration-200",
-                  disliked
-                    ? "bg-neutral-100 text-[#1f1f1f] dark:bg-zinc-800 dark:text-zinc-100"
-                    : "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
-                  (!user || locked) && "cursor-not-allowed opacity-50"
-                )}
-              >
-                <ThumbsDown
-                  size={18}
-                  weight={disliked ? "fill" : "regular"}
-                  className={disliked ? "text-[#1f1f1f] dark:text-zinc-100" : undefined}
-                />
-                <span className="tabular-nums">{dislikes}</span>
-              </motion.button>
 
               <button
                 type="button"
+                ref={commentTrigger}
                 disabled={!user || locked}
                 onClick={toggleComments}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-colors sm:px-3",
+                  styles.primaryAction,
+                  "post-action px-2.5 py-1.5 text-sm font-semibold transition-colors sm:px-3",
                   openComments
                     ? "bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400"
                     : "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
                   (!user || locked) && "cursor-not-allowed opacity-50"
                 )}
                 aria-expanded={openComments}
+                aria-controls={openComments ? commentsId : undefined}
                 aria-label={
                   openComments
                     ? "Fechar comentários"
-                    : `Comentar · ${commentCount} comentários`
+                    : `Comentar · ${commentCount} ${commentCount === 1 ? "comentário" : "comentários"}`
                 }
               >
                 <ChatCircle
@@ -804,170 +926,88 @@ export function PostCard({
                 <span className="tabular-nums">{commentCount}</span>
               </button>
 
-              {/* Repost (estilo X) */}
-              <motion.button
-                type="button"
-                disabled={
-                  !user || locked || user.id === post.authorId
-                }
-                onClick={onRepost}
-                whileTap={
-                  !user || locked || reduce ? undefined : { scale: 0.88 }
-                }
-                title={
-                  user?.id === post.authorId
-                    ? "Não é possível repostar o próprio post"
-                    : reposted
-                      ? "Desfazer repost"
-                      : "Repostar no seu perfil"
-                }
-                aria-label={reposted ? "Desfazer repost" : "Repostar"}
-                aria-pressed={reposted}
+              <RepostOptions
+                reposted={reposted}
+                count={nReposts}
+                disabled={!user || locked || isOwner}
+                canQuote={canQuoteRepost}
+                onRepost={onRepost}
+                onQuote={quoteRepost}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold sm:px-3",
+                  styles.primaryAction,
+                  "post-action px-2.5 py-1.5 text-sm font-semibold sm:px-3",
                   "transition-colors duration-200",
                   reposted
                     ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
                     : "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
-                  (!user || locked || user?.id === post.authorId) &&
-                    "cursor-not-allowed opacity-50",
+                  (!user || locked || isOwner) && "cursor-not-allowed opacity-50",
                   repostPop && "like-pop"
                 )}
-              >
-                <Repeat
-                  size={18}
-                  weight={reposted ? "bold" : "regular"}
-                  className={
-                    reposted ? "text-emerald-600 dark:text-emerald-400" : undefined
-                  }
-                />
-                {nReposts > 0 && (
-                  <span className="tabular-nums">{nReposts}</span>
-                )}
-              </motion.button>
+              />
 
               {/* Encaminhar no bate-papo */}
-              <button
-                type="button"
-                disabled={!user || locked}
-                onClick={() => setForwardOpen(true)}
-                title="Encaminhar no bate-papo"
-                aria-label="Encaminhar post no bate-papo"
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-colors sm:px-3",
-                  "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
-                  (!user || locked) && "cursor-not-allowed opacity-50"
-                )}
-              >
-                <ShareNetwork size={18} weight="regular" />
-              </button>
+              {FORUM_FEATURES.chat && (
+                <button
+                  type="button"
+                  disabled={!user || locked}
+                  onClick={() => setForwardOpen(true)}
+                  title="Encaminhar no bate-papo"
+                  aria-label="Encaminhar post no bate-papo"
+                  className={cn(
+                    styles.primaryAction,
+                    "post-action px-2.5 py-1.5 text-sm font-semibold transition-colors sm:px-3",
+                    "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
+                    (!user || locked) && "cursor-not-allowed opacity-50"
+                  )}
+                >
+                  <ShareNetwork size={18} weight="regular" />
+                </button>
+              )}
 
               {/* Salvar — último, alinhado à direita */}
-              <motion.button
-                type="button"
-                disabled={!user || locked}
-                onClick={onSave}
-                whileTap={
-                  !user || locked || reduce ? undefined : { scale: 0.88 }
-                }
-                title={saved ? "Remover dos salvos" : "Salvar postagem"}
-                aria-label={saved ? "Remover dos salvos" : "Salvar postagem"}
-                aria-pressed={saved}
-                className={cn(
-                  "ml-auto inline-flex items-center justify-center rounded-full p-1.5 sm:px-3 sm:py-1.5",
-                  "text-sm font-semibold transition-colors duration-200",
-                  saved
-                    ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
-                    : "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
-                  (!user || locked) && "cursor-not-allowed opacity-50",
-                  savePop && "like-pop"
-                )}
-              >
-                <BookmarkSimple
-                  size={20}
-                  weight={saved ? "fill" : "regular"}
-                  className={
-                    saved ? "text-amber-500 dark:text-amber-400" : undefined
+              {FORUM_FEATURES.savedPosts && (
+                <motion.button
+                  type="button"
+                  disabled={!user || locked}
+                  onClick={onSave}
+                  transition={{ duration: 0.12, ease: "easeOut" }}
+                  whileTap={
+                    !user || locked || reduce ? undefined : { scale: 0.88 }
                   }
-                />
-                <span className="sr-only sm:not-sr-only sm:ml-1.5">
-                  {saved ? "Salvo" : "Salvar"}
-                </span>
-              </motion.button>
+                  title={saved ? "Remover dos salvos" : "Salvar postagem"}
+                  aria-label={saved ? "Remover dos salvos" : "Salvar postagem"}
+                  aria-pressed={saved}
+                  className={cn(
+                    "ml-auto inline-flex items-center justify-center rounded-full p-1.5 sm:px-3 sm:py-1.5",
+                    "text-sm font-semibold transition-colors duration-200",
+                    saved
+                      ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
+                      : "text-neutral-400 hover:bg-neutral-50 hover:text-[#1f1f1f] dark:hover:bg-zinc-800",
+                    (!user || locked) && "cursor-not-allowed opacity-50",
+                    savePop && "like-pop"
+                  )}
+                >
+                  <BookmarkSimple
+                    size={20}
+                    weight={saved ? "fill" : "regular"}
+                    className={
+                      saved ? "text-amber-500 dark:text-amber-400" : undefined
+                    }
+                  />
+                  <span className="sr-only sm:not-sr-only sm:ml-1.5">
+                    {saved ? "Salvo" : "Salvar"}
+                  </span>
+                </motion.button>
+              )}
             </div>
 
-            {/* Comentários */}
-            <AnimatePresence initial={false}>
-              {openComments && !locked && (
-                <motion.div
-                  initial={reduce ? false : { opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={reduce ? undefined : { opacity: 0, height: 0 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-3 space-y-3 border-t border-neutral-100 pt-3 dark:border-zinc-800">
-                    {rootComments.length === 0 && (
-                      <p className="text-center text-xs text-neutral-400">
-                        Nenhum comentário ainda. Seja o primeiro a responder.
-                      </p>
-                    )}
-
-                    <ul className="space-y-3">
-                      {rootComments.map((c) => {
-                        const replies = repliesByParent.get(c.id) || [];
-                        return (
-                          <li key={c.id} className="space-y-2">
-                            <CommentRow
-                              comment={c}
-                              users={users}
-                              user={user}
-                              isOwner={isOwner}
-                              isReplyTarget={replyToId === c.id}
-                              highlight={focusCommentId === c.id}
-                              onReply={() => startReply(c.id, c.authorName)}
-                              onDelete={() => onDeleteComment(c.id)}
-                              onLike={() => {
-                                if (!user) return;
-                                void toggleCommentLike(c.id, user.id, user.name);
-                              }}
-                            />
-                            {replies.length > 0 && (
-                              <ul className="ml-8 space-y-2 border-l-2 border-neutral-100 pl-3 dark:border-zinc-800 sm:ml-10">
-                                {replies.map((r) => (
-                                  <li key={r.id}>
-                                    <CommentRow
-                                      comment={r}
-                                      users={users}
-                                      user={user}
-                                      isOwner={isOwner}
-                                      isReplyTarget={replyToId === r.id}
-                                      highlight={focusCommentId === r.id}
-                                      nested
-                                      onReply={() =>
-                                        startReply(r.id, r.authorName)
-                                      }
-                                      onDelete={() => onDeleteComment(r.id)}
-                                      onLike={() => {
-                                        if (!user) return;
-                                        void toggleCommentLike(
-                                          r.id,
-                                          user.id,
-                                          user.name
-                                        );
-                                      }}
-                                    />
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-
-                    {/* Form de comentar / responder */}
-                    {user && (
+            {/* Mobile uses the top layer; desktop can read comments inline. */}
+            {openComments && !locked && (
+              <PostCommentSurface
+                id={commentsId}
+                feedTrigger={commentTrigger}
+                onClose={closeComments}
+                composer={user ? (
                       <form
                         onSubmit={onSubmitComment}
                         className="flex items-start gap-2 pt-1"
@@ -1011,12 +1051,14 @@ export function PostCard({
                                     size={13}
                                     className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400"
                                   />
-                                  <input
-                                    value={gifQ}
-                                    onChange={(e) => setGifQ(e.target.value)}
-                                    placeholder="Buscar GIF…"
-                                    className="h-8 w-full rounded-lg border border-neutral-200 bg-neutral-50 py-1.5 pl-8 pr-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-900"
-                                  />
+                                  <span className="field-control rounded-[var(--radius-lg)]">
+                                    <input
+                                      value={gifQ}
+                                      onChange={(e) => setGifQ(e.target.value)}
+                                      placeholder="Buscar GIF…"
+                                      className="h-8 w-full rounded-lg border border-neutral-200 bg-neutral-50 py-1.5 pl-8 pr-2 text-[12px] dark:border-zinc-700 dark:bg-zinc-900"
+                                    />
+                                  </span>
                                 </div>
                                 <button
                                   type="button"
@@ -1080,7 +1122,7 @@ export function PostCard({
                               aria-label="Comentar com GIF"
                               aria-pressed={gifPanelOpen}
                               className={cn(
-                                "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition",
+                                "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition",
                                 gifPanelOpen
                                   ? "bg-[#1f1f1f] text-white dark:bg-white dark:text-black"
                                   : "text-neutral-400 hover:bg-neutral-100 hover:text-[#1f1f1f] dark:hover:bg-zinc-800"
@@ -1088,39 +1130,41 @@ export function PostCard({
                             >
                               <Gif size={18} weight="regular" />
                             </button>
-                            <textarea
-                              ref={commentInputRef}
-                              value={draft}
-                              onChange={(e) => {
-                                if (e.target.value.length <= MAX_COMMENT) {
-                                  setDraft(e.target.value);
-                                  setError("");
+                            <span className="field-control flex-1">
+                              <textarea
+                                ref={commentInputRef}
+                                value={draft}
+                                onChange={(e) => {
+                                  if (e.target.value.length <= MAX_COMMENT) {
+                                    setDraft(e.target.value);
+                                    setError("");
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    onSubmitComment(e);
+                                  }
+                                  if (e.key === "Escape" && (replyToId || gifPanelOpen)) {
+                                    e.preventDefault();
+                                    if (gifPanelOpen) setGifPanelOpen(false);
+                                    else cancelReply();
+                                  }
+                                }}
+                                placeholder={
+                                  replyToName
+                                    ? `Responder ${replyToName.split(" ")[0]}…`
+                                    : `Comentar no post de ${post.authorName.split(" ")[0]}…`
                                 }
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
-                                  e.preventDefault();
-                                  onSubmitComment(e);
-                                }
-                                if (e.key === "Escape" && replyToId) {
-                                  cancelReply();
-                                }
-                                if (e.key === "Escape" && gifPanelOpen) {
-                                  setGifPanelOpen(false);
-                                }
-                              }}
-                              placeholder={
-                                replyToName
-                                  ? `Responder ${replyToName.split(" ")[0]}…`
-                                  : `Comentar no post de ${post.authorName.split(" ")[0]}…`
-                              }
-                              rows={1}
-                              className="composer-input max-h-28 min-h-[36px] flex-1 resize-none border-0 bg-transparent py-1.5 text-sm text-[#0f1419] placeholder:text-neutral-400 outline-none focus:outline-none focus-visible:outline-none dark:text-zinc-100"
-                            />
+                                aria-label={replyToId ? "Escrever resposta" : "Escrever comentário"}
+                                rows={1}
+                                className="composer-input max-h-28 min-h-[36px] resize-none border-0 bg-transparent py-1.5 text-sm text-[#0f1419] placeholder:text-neutral-400 dark:text-zinc-100 w-full"
+                              />
+                            </span>
                             <button
                               type="submit"
                               disabled={!draft.trim()}
-                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a0a0a] text-white transition hover:bg-black disabled:opacity-35 dark:bg-white dark:text-black"
+                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a0a0a] text-white transition hover:bg-black disabled:opacity-35 dark:bg-white dark:text-black"
                               aria-label={
                                 replyToId
                                   ? "Enviar resposta"
@@ -1149,24 +1193,93 @@ export function PostCard({
                           </div>
                         </div>
                       </form>
+                ) : null}
+              >
+                    {commentsFailed && (
+                      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]" role="status">
+                        Não foi possível atualizar os comentários.
+                        <button type="button" className="rounded-lg px-2 py-1.5 font-medium underline" onClick={() => retryComments((n) => n + 1)}>
+                          Tentar novamente
+                        </button>
+                      </div>
                     )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                    {commentsLoading && rootComments.length === 0 && (
+                      <p className="text-center text-xs text-[var(--text-secondary)]" role="status">Carregando comentários…</p>
+                    )}
+                    {rootComments.length === 0 && !commentsLoading && !commentsFailed && (
+                      <p className="text-center text-xs text-neutral-400">
+                        Nenhum comentário ainda. Seja o primeiro a responder.
+                      </p>
+                    )}
+
+                    <ul className="space-y-3">
+                      {rootComments.map((c) => {
+                        const replies = repliesByParent.get(c.id) || [];
+                        return (
+                          <li key={c.id} className="space-y-2">
+                            <CommentRow
+                              anchorPrefix={commentPrefix}
+                              comment={c}
+                              users={users}
+                              user={user}
+                              isOwner={isOwner}
+                              isReplyTarget={replyToId === c.id}
+                              highlight={focusCommentId === c.id}
+                              onReply={() => startReply(c.id, c.authorName)}
+                              onQuote={mayQuote(c) ? () => quoteComment(c) : undefined}
+                              onDelete={() => onDeleteComment(c.id)}
+                              onLike={() => {
+                                if (!user) return;
+                                void toggleCommentLike(c.id, user.id, user.name);
+                              }}
+                            />
+                            {replies.length > 0 && (
+                              <ul className="ml-8 space-y-2 border-l-2 border-neutral-100 pl-3 dark:border-zinc-800 sm:ml-10">
+                                {replies.map((r) => (
+                                  <li key={r.id}>
+                                    <CommentRow
+                                      anchorPrefix={commentPrefix}
+                                      comment={r}
+                                      users={users}
+                                      user={user}
+                                      isOwner={isOwner}
+                                      isReplyTarget={replyToId === r.id}
+                                      highlight={focusCommentId === r.id}
+                                      nested
+                                      onReply={() =>
+                                        startReply(r.id, r.authorName)
+                                      }
+                                      onQuote={mayQuote(r) ? () => quoteComment(r) : undefined}
+                                      onDelete={() => onDeleteComment(r.id)}
+                                      onLike={() => {
+                                        if (!user) return;
+                                        void toggleCommentLike(
+                                          r.id,
+                                          user.id,
+                                          user.name
+                                        );
+                                      }}
+                                    />
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+              </PostCommentSurface>
+            )}
           </div>
         </div>
       </div>
 
       {locked && (
         <div className="absolute inset-0 flex items-center justify-center bg-white/60 p-4 backdrop-blur-[1px] dark:bg-black/50">
-          <Link
-            href="/pricing"
-            className="pressable inline-flex items-center gap-2 rounded-full border border-[#1f1f1f]/20 bg-white px-4 py-2 text-sm font-bold text-[#1f1f1f] shadow-md"
-          >
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#1f1f1f]/20 bg-white px-4 py-2 text-sm font-bold text-[#1f1f1f] shadow-md">
             <Lock size={14} weight="bold" />
             Conteúdo VIP
-          </Link>
+          </span>
         </div>
       )}
 
@@ -1188,6 +1301,9 @@ export function PostCard({
         }}
       />
 
+      {recommendation && explainRecommendation && !locked && (
+        <FeedRecommendationExplanation recommendation={recommendation} onClose={() => setExplainRecommendation(false)} />
+      )}
       {user && canReport && (
         <ReportPostDialog
           open={reportOpen}
@@ -1198,16 +1314,19 @@ export function PostCard({
         />
       )}
 
-      <ForwardPostModal
-        open={forwardOpen}
-        onClose={() => setForwardOpen(false)}
-        post={post}
-      />
+      {FORUM_FEATURES.chat && (
+        <ForwardPostModal
+          open={forwardOpen}
+          onClose={() => setForwardOpen(false)}
+          post={post}
+        />
+      )}
     </motion.article>
   );
-}
+});
 
 function CommentRow({
+  anchorPrefix,
   comment: c,
   users,
   user,
@@ -1216,9 +1335,11 @@ function CommentRow({
   nested,
   highlight,
   onReply,
+  onQuote,
   onDelete,
   onLike,
 }: {
+  anchorPrefix: string;
   comment: {
     id: string;
     authorId: string;
@@ -1236,11 +1357,13 @@ function CommentRow({
   nested?: boolean;
   highlight?: boolean;
   onReply: () => void;
+  onQuote?: () => void;
   onDelete: () => void;
   onLike: () => void;
 }) {
   const reduce = useReducedMotion();
   const cUser = users.find((u) => u.id === c.authorId);
+  const quoteBlocked = useBlockStore((state) => Boolean(user && state.isEitherBlocked(user.id, c.authorId)));
   const canDeleteThisComment =
     !!user &&
     (user.id === c.authorId || isOwner || user.role === "admin");
@@ -1260,7 +1383,7 @@ function CommentRow({
 
   return (
     <div
-      id={`comment-${c.id}`}
+      id={anchorPrefix + c.id}
       className={cn(
         "group/comment flex scroll-mt-24 gap-2.5",
         (isReplyTarget || highlight) &&
@@ -1323,6 +1446,7 @@ function CommentRow({
               type="button"
               disabled={!user}
               onClick={handleLike}
+              transition={{ duration: 0.12, ease: "easeOut" }}
               whileTap={!user || reduce ? undefined : { scale: 0.88 }}
               title={liked ? "Descurtir" : "Curtir comentário"}
               aria-label={
@@ -1342,10 +1466,10 @@ function CommentRow({
               <motion.span
                 animate={
                   likePop && !reduce
-                    ? { scale: [1, 1.35, 1] }
+                    ? { scale: [1, 1.06, 1] }
                     : { scale: 1 }
                 }
-                transition={{ duration: 0.35 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
                 className="inline-flex"
               >
                 <Heart
@@ -1368,6 +1492,12 @@ function CommentRow({
               >
                 <ArrowBendUpLeft size={13} weight="bold" />
                 <span className="hidden sm:inline">Responder</span>
+              </button>
+            )}
+            {onQuote && !quoteBlocked && (
+              <button type="button" onClick={onQuote} title="Criar discussão com esta resposta" aria-label="Criar discussão com esta resposta"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+                <Quotes size={15} weight="bold" aria-hidden />
               </button>
             )}
             {canDeleteThisComment && (
@@ -1395,9 +1525,10 @@ function CommentRow({
         {c.gifUrl ? (
           <LazyGif
             src={c.gifUrl}
-            alt="GIF"
-            className="mt-1.5 max-w-full rounded-xl ring-1 ring-black/5 dark:ring-white/10"
-            maxHeightClass="max-h-52"
+            alt="GIF do comentário"
+            className="mt-1.5 rounded-xl ring-1 ring-black/5 dark:ring-white/10"
+            maxHeightClass="max-h-36"
+            compact
           />
         ) : null}
         {c.content?.trim() ? (

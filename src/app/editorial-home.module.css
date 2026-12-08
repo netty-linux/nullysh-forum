@@ -1,0 +1,103 @@
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 800;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/images/brusha/archivo-latin.woff2") format("woff2");
+  unicode-range: U+20, U+23, U+26-27, U+2c-3a, U+41-5a, U+61-7a, U+00cd, U+00ed, U+2019;
+}
+
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/images/brusha/figtree.woff2") format("woff2");
+  unicode-range: U+20, U+23, U+26-27, U+2c-3a, U+41-5a, U+61-7a, U+00cd, U+00ed, U+2019;
+}
+
+.page {
+  --paper: #f8f6f1;
+  --ink: #121212;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* The vendor canvas sits between the landscape and the hero copy. */
+.page .venomCta {
+  width: clamp(184px, 15cqw, 208px);
+  height: clamp(48px, 4cqw, 54px);
+  font: 700 var(--text-15, 15px)/1 var(--font-lm-sans);
+  letter-spacing: .015em;
+  pointer-events: auto;
+}
+.page .venomCta :global(.venom-label) { mix-blend-mode: normal; color: #fff; }
+.page .venomCta:focus-visible::after {
+  border: none;
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+  mix-blend-mode: normal;
+}
+.page :global([data-venom-hero]:has(.venom-layer[data-navigating]) .lm-copy) {
+  mix-blend-mode: difference;
+  color: #fff;
+}
+.page :global([data-venom-hero]:has(.venom-layer[data-navigating]) .lm-description) { color: #fff; }
+.page :global([data-venom-hero]:has(.venom-layer[data-navigating])) .venomCta:focus-visible::after { outline-color: #fff; }
+
+/* Crop the illustration without letting keyboard focus scroll the hero sideways. */
+.page :global(.lm-card) { overflow: clip; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page :global(.lm-opening-mark) { display: none; }
+}
+
+.page :global(.lm-copy) {
+  padding-inline-start: max(var(--space-5), 4.35cqw);
+}
+.page :global(.lm-headline > span) {
+  /* Leave room for the acute accent in RAÍZES during the line reveal. */
+  padding-block: .11em;
+  margin-block: -.11em;
+}
+
+/* Full-height at the edge, cropped naturally by the existing meadow layer. */
+.heroRoots {
+  --root-ink: #161714;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: clamp(var(--space-7), 12.7cqw, 244px);
+  height: 100%;
+  color: var(--paper);
+  pointer-events: none;
+  animation: root-appear var(--duration-slow) var(--ease-out) both;
+}
+.rootVeins {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: .17;
+  stroke-linecap: round;
+  stroke-width: 1.35;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes root-appear {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+@media (min-width: 768px) and (max-width: 1120px) and (orientation: landscape), (min-width: 768px) and (max-height: 800px) and (orientation: landscape) {
+  .page :global(.lm-copy) { padding-inline-start: max(var(--space-7), 5.4cqw); }
+  .heroRoots { width: 9cqw; }
+}
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: landscape) {
+  .page :global(.lm-copy) { padding-inline-start: max(var(--space-8), 8cqw); }
+  .heroRoots { width: 7cqw; }
+}
+@media (max-width: 767px) {
+  .heroRoots { width: clamp(var(--space-6), 14cqw, var(--space-8)); }
+  .page :global(.lm-headline) { font-size: 10.2cqw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heroRoots { animation: none; }
+}
+
+.page :global(.lm-description > span) { display: block; }

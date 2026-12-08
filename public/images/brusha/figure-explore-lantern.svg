@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="185" viewBox="0 0 148 185">
+<!-- A single three-quarter character study. Every visible joint is drawn in this coordinate space. -->
+<defs>
+  <linearGradient id="silver" x1=".08" y1="0" x2=".83" y2="1"><stop stop-color="#e6e6da"/><stop offset=".5" stop-color="#b7c4c1"/><stop offset="1" stop-color="#829494"/></linearGradient>
+  <linearGradient id="skin" x1="0" y1="1" x2=".96" y2="0"><stop stop-color="#ad755e"/><stop offset=".55" stop-color="#d4a086"/><stop offset="1" stop-color="#f5cda6"/></linearGradient>
+  <linearGradient id="denim" x1=".1" y1=".05" x2=".85" y2="1"><stop stop-color="#839090"/><stop offset="1" stop-color="#414f57"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#ebfaad"/><stop offset="1" stop-color="#95b853"/></linearGradient>
+</defs>
+<!-- Back leg, planted boot and short cuff. -->
+<path d="M57 101c9-3 20-1 30 1 5 11 4 19 2 28l-4 25 3 16-10 5-10-6-2-18 1-23-10-13Z" fill="#48575e"/>
+<path d="m78 151 7-6-1 14 3 12-9 3-6-6Z" fill="#637474"/>
+<path d="m76 171 10-2 5 5 14 4q5 2 4 6H77q-3 0-3-3Z" fill="#d1d3c4"/>
+<path d="m77 181 30 1q2 0 2 2H77Z" fill="#394653"/>
+<path d="m86 175 8 2m-10 0 6 2" stroke="#85918b" stroke-width="1" stroke-linecap="round"/>
+<!-- Near leg. The weight runs from hip, through the bent knee, into the left boot. -->
+<path d="M47 98c12 1 22 2 31 1 1 15-6 22-14 31l-6 11-8 29-12 6-9-6 9-37 7-17q-2-9 2-18Z" fill="url(#denim)"/>
+<path d="m44 120 18-5-4 14-7 8-11 1Z" fill="#657977"/>
+<path d="m46 117 18-5-1 6-19 5Zm-7 26 13-4-8 26-10 2Z" fill="#a2aba2" opacity=".48"/>
+<path d="M47 121q-5 18-9 33m13-31 9-3m-13 16 8-3m-17 34 8-2m25-39 4 21" fill="none" stroke="#d1d4c2" stroke-width="1.05" stroke-opacity=".62" stroke-linecap="round"/>
+<path d="m33 169 15 1 4 7 10 2q4 2 3 5H30q-4 0-3-4Z" fill="#ebe8d6"/>
+<path d="m29 179 11 2 9-2 14 1 2 3q0 1-2 1H30q-4 0-3-3Z" fill="#899691"/>
+<path d="M29 183h34m-17-8 7 2m-11 1 7 2" fill="none" stroke="#37484b" stroke-width="1.2" stroke-linecap="round"/>
+<!-- Far arm drops from its own sleeve behind the torso. -->
+<path d="M69 54q9-1 16 8l9 22q2 7-2 12l-10 16-4 4-4-1q-2-1 1-5l4-5 5-16-10-14Z" fill="#ae7c68"/>
+<path d="m75 58 10 6 6 13-10 6-8-14Z" fill="#788a8c"/>
+<!-- Backpack and collar sit under the shoulder line. -->
+<path d="M51 48c-10-3-18-1-23 6-6 9-9 23-8 34 2 7 9 10 20 8l12-5 8-40Z" fill="#32494d"/>
+<path d="M37 52q-10 2-12 19l-2 13q0 6 6 7l9-1 5-36Z" fill="#566b66"/>
+<path d="M27 66q2-9 9-12m-11 28 12-2" fill="none" stroke="#a3aa90" stroke-opacity=".7" stroke-width="1.1" stroke-linecap="round"/>
+<path d="M53 33l15 1 1 12 8 9q-8 9-22 6l-9-8 8-7Z" fill="url(#skin)"/>
+<path d="M53 35l15 1 2 9-10 3-7-5Z" fill="#a26c5a"/>
+<!-- The near sleeve wraps the shoulder and leaves a clean opening for the arm. -->
+<path d="M53 49q7 8 17 2 9 0 15 8l4 14-11 7 5 23q-15 8-37 1l-3-24-10-5 5-15q4-8 15-11Z" fill="url(#silver)"/>
+<path d="M54 49q6 9 16 3m-22 44q15 7 30 1m-39-22q5 5 12 5" fill="none" stroke="#f7f4e3" stroke-opacity=".69" stroke-width="1.45" stroke-linecap="round"/>
+<path d="M45 53q-6 8-5 21l4 13" fill="none" stroke="#3b5356" stroke-width="4.2" stroke-linecap="round"/>
+<path d="m42 69 3 7" stroke="#a1b0a8" stroke-width="1.2" stroke-linecap="round"/>
+<!-- Lantern handle behind the fingers. -->
+<path d="M107 86v-3a6 6 0 0 1 12 0v4" fill="none" stroke="#2f3d48" stroke-width="1.8"/>
+<path d="m104 86 17 0-2 15h-13Z" fill="#30484b" stroke="#a5ba9f" stroke-width="1.15"/>
+<path d="m107 89 11 0-1 9h-9Z" fill="#e6ebad"/><path d="m111 97 1-5 3 5Z" fill="#9da664"/>
+<!-- Near arm in one contour, from the cuff around the elbow to the closed grip. -->
+<path d="M47 75q5 0 9-6l13 14 10 8 21-9 5-4q3-2 6-1l4 3 0 3-3 1-3-2-4 4-4 2-20 13q-6 3-11 0L55 90q-6-4-8-15Z" fill="url(#skin)"/>
+<path d="M54 87q6 7 18 13 4 2 8 0l20-12m8-8 3 2" fill="none" stroke="#925f54" stroke-opacity=".66" stroke-width="1" stroke-linecap="round"/>
+<path d="m97 83 3 5" stroke="#35484b" stroke-width="2.7" stroke-linecap="round"/>
+<!-- Head and hair drawn for the raised eyeline (not a crop of the seated pose). -->
+<path d="M51 17q12-11 23-8 9 3 10 12l1 4 5 4q2 2-2 4l-3 1-1 6q-3 8-15 9-10 0-16-7l-5-8q-3-10 3-17Z" fill="url(#skin)"/>
+<path d="M62 41q8 6 18 1-4 6-12 6l-7-2Z" fill="#aa7461"/>
+<path d="M79 34q2 1 5-1m-8-13 5-2" fill="none" stroke="#7b4d44" stroke-width="1.15" stroke-linecap="round"/>
+<path d="M46 31q-5-3-5-10 0-7 7-13l-6 1q7-6 15-6l-2-2q11-2 16 3 9-2 15 5l-4 0q5 4 6 10-5-4-10-4-5 1-12 10-6 7-11 8l-5 7-5-5Z" fill="#3c2b29"/>
+<path d="M45 24q2-12 12-16 11-4 21 0-10 1-16 7-8 8-17 9Z" fill="#67473a"/>
+<path d="M51 18q11-10 22-9m-25 7 8-5m4 10 8-7" fill="none" stroke="#b77d58" stroke-opacity=".72" stroke-width="1.25" stroke-linecap="round"/>
+<path d="M57 32q-5-3-7 1-1 5 4 7 4 1 6-4Z" fill="#d79f83"/><path d="M53 35q2-2 4 0" fill="none" stroke="#986651" stroke-width="1" stroke-linecap="round"/>
+<path d="m58 32 13-8 6-3m4 1 4-2" fill="none" stroke="#d6dfc8" stroke-width="1.9" stroke-linecap="round"/>
+<path d="M71 23q6-5 10-3 3 4 0 8-5 4-9 1Z" fill="url(#glass)" stroke="#3d4d4e" stroke-width="1.3"/>
+<path d="M83 19q4-2 5 0l1 4-4 2Z" fill="#cbdc91" stroke="#495753" stroke-width="1"/>
+<path d="m74 24 4-2" stroke="#fbf4d9" stroke-width=".85" stroke-linecap="round"/><circle cx="79" cy="24" r=".9" fill="#384549"/>
+</svg>

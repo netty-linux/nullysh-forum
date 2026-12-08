@@ -1,0 +1,114 @@
+const TS=require("typescript"), fs=require("fs"),assert=require("node:assert/strict");
+function compile(file,requires,globals={}){
+ const mod={exports:{}};
+ const output=TS.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:TS.ModuleKind.CommonJS,target:TS.ScriptTarget.ES2022}}).outputText;
+ new Function('exports','require','window','console',output)(mod.exports,key=>Object.hasOwn(requires,key)?requires[key]:require(key),globals.window,globals.console??console);
+ return mod.exports;
+}
+const disk=new Map(), blobs=new Map();
+let failDisk=false,failBlob=false, failReadBlob=false, id=0, remote=false;
+const mockBrowser={localStorage:{getItem:k=>disk.get(k)??null,setItem(k,v){if(failDisk)throw new Error("test quota");disk.set(k,v)},removeItem:k=>disk.delete(k)}};
+const media={isDataUrl:s=>typeof s==="string"&&s.startsWith("data:"),mediaGet:async k=>failReadBlob?null:blobs.get(k)??null,mediaSet:async(k,v)=>{if(failBlob)throw new Error("test IDB unavailable");blobs.set(k,v)},mediaDelete:async k=>blobs.delete(k)};
+const sampleData="data:image/png;base64,TEST-DATA";
+const input={authorId:"synthetic",authorName:"Teste",authorAvatar:"T",content:"post ficticio",imageUrl:sampleData};
+const post=(id,value=sampleData)=>({id,...input,imageUrl:value,gifUrl:null,createdAt:"2026-01-01T00:00:00.000Z",likes:0,likedBy:[],dislikedBy:[],savedBy:[]});
+const { test } = require("node:test");
+const seeded=(...posts)=>JSON.stringify({version:6,state:{posts,comments:[],messages:[],reposts:[]}});
+const key="nullysh-forum";
+const m=()=>compile("src/lib/forum-post-storage.ts",{"./media-storage":media},{window:mockBrowser});
+test('safe forum storage and remote read isolation', async () => {
+ const storeMod=m();
+ const storage=storeMod.createForumPostStorage();
+ disk.set(key,seeded(post("post_legacy"),post("remote_image")));
+ const read=await storage.getItem(key);
+ assert.equal(read.state.posts[0].imageUrl,sampleData);
+ assert.equal(JSON.parse(disk.get(key)).state.posts[0].imageUrl,"idb:forum-post:v1:post_legacy");
+ assert.equal(blobs.get("idb:forum-post:v1:post_legacy"),sampleData);
+ assert.equal(JSON.parse(disk.get(key)).state.posts[1].imageUrl,sampleData);
+ failBlob=true;disk.set(key,seeded(post("post_broken")));const failed=await storage.getItem(key);
+ assert.equal(failed.state.posts[0].imageUrl,sampleData);assert.equal(JSON.parse(disk.get(key)).state.posts[0].imageUrl,sampleData);
+ failBlob=false;
+ disk.set(key,seeded(post("post_legacy","idb:forum-post:v1:post_legacy")));
+ const reloaded=await m().createForumPostStorage().getItem(key);
+ assert.equal(reloaded.state.posts[0].imageUrl,sampleData);
+ const missing=m().createForumPostStorage();
+ failReadBlob=true;
+ const missingValue=await missing.getItem(key);
+ assert.equal(missingValue.state.posts[0].imageUrl,null);
+ missing.setItem(key,missingValue);
+ assert.equal(JSON.parse(disk.get(key)).state.posts[0].imageUrl,"idb:forum-post:v1:post_legacy");
+ failReadBlob=false;
+ let commentRequestCount=0, reply, latePost;
+ const scopedService={
+   fetchRemotePostById: async postId=>postId === "remote-delete-race"
+     ? new Promise(resolve=>{latePost=resolve})
+     : post(postId,null),
+   fetchRemoteComments: postIds=>{commentRequestCount++;assert.deepEqual(postIds,["remote-direct"]);return new Promise((resolve)=>{reply=resolve})},
+ };
+ const ghost={isGhostComment:()=>false,isGhostMessage:()=>false,isGhostPost:()=>false,isGhostUserId:()=>false};
+ const commentQuote=compile("src/lib/comment-quote.ts",{});
+ const f=compile("src/lib/forum-store.ts",{"@/lib/post-image-moderation-client": {},
+    "@/lib/comment-quote":commentQuote,"@/lib/block-store":{useBlockStore:{getState:()=>({isEitherBlocked:()=>false})}},"./forum-post-storage":m(),"./media-storage":media,"./ghost-data":ghost,"./auth-store":{useAuthStore:{getState:()=>({users:[]})}},"./dm":{},"./notification-store":{notifyLike(){}},"./supabase/config":{isSupabaseConfigured:()=>remote},"./post-music":{normalizePostMusic:()=>null},"./utils":{uid:()=> "post_new"+ ++id},"@/lib/supabase/posts-service":scopedService}, {window:mockBrowser}).useForumStore;
+ await new Promise(resolve=>f.persist.hasHydrated()?resolve():f.persist.onFinishHydration(resolve));
+ const beforeBlocked = disk.get(key);
+ const blobsBefore = blobs.size;
+ await assert.rejects(f.getState().createPost(input), /moderação ativa.*rascunho/);
+ assert.equal(disk.get(key), beforeBlocked);
+ assert.equal(blobs.size, blobsBefore);
+ const textInput = {...input, imageUrl: null};
+ const ok=await f.getState().createPost(textInput);
+ assert.equal(ok.imageUrl,null);
+ assert.equal(JSON.parse(disk.get(key)).state.posts[0].id,ok.id);
+ const untouched=f.getState().posts.find(item=>item.id==="post_legacy");
+ const previousPosts=f.getState().posts.length;
+ await f.getState().toggleLike(ok.id, input.authorId);
+ assert.equal(f.getState().posts.find(item=>item.id==="post_legacy"),untouched);
+ const durable=disk.get(key);
+ failDisk=true;await assert.rejects(f.getState().createPost(textInput),/rascunho/);
+ assert.equal(f.getState().posts.length,previousPosts);assert.equal(disk.get(key),durable);
+ assert.equal(blobs.has("idb:forum-post:v1:post_new2"),false);
+ failDisk=false;remote=true;
+ f.getState().hydratePosts([post("remote-new",null)]);
+ assert.ok(f.getState().posts.some(item=>item.id==="post_legacy"));
+ const snapshot=f.getState().posts;
+ f.getState().hydratePosts([post("remote-new",null)]);
+ assert.equal(f.getState().posts,snapshot,"A no-op refresh preserves the post list and card identity");
+ f.getState().hydratePosts([]);
+ assert.ok(f.getState().posts.some(item=>item.id==="remote-new"));
+ f.getState().removePostById("remote-new");
+ assert.ok(!f.getState().posts.some(item=>item.id==="remote-new"));
+ assert.equal(await f.getState().loadPostById("remote-direct"),true);
+ const late=f.getState().loadPostById("remote-delete-race");
+ await new Promise(setImmediate);
+ f.getState().removePostById("remote-delete-race");
+ latePost(post("remote-delete-race",null));
+ assert.equal(await late,false);
+ assert.ok(!f.getState().posts.some(item=>item.id==="remote-delete-race"),"A deep-link read cannot resurrect a deleted post");
+ const existing={id:"updated",postId:"remote-direct",content:"cached"};
+ const deleted={id:"deleted",postId:"remote-direct",content:"removed"};
+ const other={id:"other",postId:"separate",content:"other thread"};
+ f.setState({comments:[existing,deleted,other]});
+ const readComments=f.getState().loadPostComments("remote-direct");
+ const secondRead=f.getState().loadPostComments("remote-direct");
+ await new Promise(setImmediate);
+ assert.equal(commentRequestCount,1);
+ f.getState().upsertComment({...existing,content:"realtime"});
+ f.getState().removeRemoteComment(deleted.id);
+ reply([existing,deleted,{id:"new",postId:"remote-direct",content:"previously unloaded"}]);
+ assert.equal(await readComments,true);
+ assert.equal(await secondRead,true);
+ assert.equal(f.getState().comments.find(c=>c.id==="updated").content,"realtime");
+ assert.ok(!f.getState().comments.some(c=>c.id==="deleted"));
+ assert.ok(f.getState().comments.some(c=>c.id==="new"));
+ assert.equal(f.getState().comments.find(c=>c.id==="other"),other);
+ const fakeQuery={from(){return this},select(){return this},order(){return this},eq(){return this},in(){return this},limit(){return this},maybeSingle(){return Promise.resolve({error:new Error("offline"),data:null})}};
+ let failNetwork=true;fakeQuery.then=(resolve,reject)=>Promise.resolve(failNetwork?{data:null,error:new Error("offline")}:{data:[],error:null}).then(resolve,reject);
+ const service=compile("src/lib/supabase/posts-service.ts",{"@/lib/post-image-moderation-client": {},
+    "@/lib/comment-quote":commentQuote,"@/lib/gif-optimize":{},"@/lib/post-music":{},"@/lib/utils":{},"./client":{getSupabaseBrowser:()=>fakeQuery},"./config":{isSupabaseConfigured:()=>true}},{console:{error(){}}});
+ await assert.rejects(service.fetchRemotePosts(100),/carregar/);
+ await assert.rejects(service.fetchRemoteComments(["remote"]),/carregar/);
+ await assert.rejects(service.fetchRemoteReposts(["remote"]),/carregar/);
+ await assert.rejects(service.fetchRemotePostById("remote"),/carregar/);
+ failNetwork=false;assert.equal((await service.fetchRemotePosts(100)).length,0);
+ console.log("PASS: legacy IDB migration and reload; bytes retained on failed write, missing reference retained on failed read; unmoderated image rejection and text create rollback on quota; capped/empty result merge only; explicit delete; remote errors reject and confirmed empty resolves.");
+});

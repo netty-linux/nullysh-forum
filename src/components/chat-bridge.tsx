@@ -5,6 +5,7 @@
  * Poll leve quando a aba está visível — conversa fluida mesmo se o WS oscilar.
  */
 
+import { FORUM_FEATURES } from "@/lib/forum-features";
 import { useAuthStore } from "@/lib/auth-store";
 import { useChatReadStore } from "@/lib/chat-read-store";
 import { useForumStore } from "@/lib/forum-store";
@@ -68,7 +69,7 @@ export function ChatBridge({ children }: { children: React.ReactNode }) {
   const lastIdsRef = useRef<string>("");
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    if (!FORUM_FEATURES.chat || !isSupabaseConfigured()) return;
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
 

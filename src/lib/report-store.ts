@@ -64,7 +64,7 @@ export const useReportStore = create<ReportState>()(
         if (get().hasReported(postId, reporterId)) {
           return {
             ok: false,
-            error: "Você já denunciou esta postagem. Nossa equipe vai analisar.",
+            error: "Você já registrou uma denúncia para esta postagem neste navegador.",
           };
         }
         const report: PostReport = {

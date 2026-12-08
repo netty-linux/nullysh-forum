@@ -7,13 +7,6 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 /** Tamanho único dos FABs laterais */
 export const FAB_SIZE_CLASS = "h-14 w-14";
 
-const spring = {
-  type: "spring" as const,
-  stiffness: 380,
-  damping: 24,
-  mass: 0.65,
-};
-
 type Props = {
   children: ReactNode;
   label: string;
@@ -58,16 +51,17 @@ export function FabShell({
           : {
               y: -6,
               scale: 1.08,
-              transition: spring,
+              transition: { duration: 0.18, ease: "easeOut" },
             }
       }
+      transition={{ duration: 0.12, ease: "easeOut" }}
       whileTap={
         reduce
           ? undefined
           : {
               y: -1,
               scale: 0.94,
-              transition: { type: "spring", stiffness: 500, damping: 28 },
+              transition: { duration: 0.1, ease: "easeOut" },
             }
       }
     >
@@ -89,7 +83,7 @@ export function FabShell({
         aria-label={label}
         title={title ?? label}
         className={cn(
-          // no-press: evita scale global do button:active (conflita com spring)
+          // no-press: evita scale global do button:active (conflita com a transição do FAB)
           "no-press absolute inset-0 z-[1] flex items-center justify-center",
           "overflow-hidden rounded-full",
           "bg-[#0a0a0a] text-white",

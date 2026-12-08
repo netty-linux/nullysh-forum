@@ -340,6 +340,7 @@ const emojiPersistStorage: StateStorage = {
   },
 
   setItem: async (name, value): Promise<void> => {
+    if (typeof window === "undefined") return;
     try {
       const parsed = JSON.parse(value) as {
         state?: { emojis?: CustomEmoji[] };
@@ -367,8 +368,8 @@ const emojiPersistStorage: StateStorage = {
           /* ignore */
         }
       } catch {
-        console.error("[emoji] falha ao persistir", e);
-        throw e;
+        // Zustand does not await persistence after a state update.
+        console.warn("[emoji] falha ao persistir; alterações estão só em memória", e);
       }
     }
   },
@@ -561,6 +562,8 @@ export const useEmojiStore = create<EmojiState>()(
     }),
     {
       name: LS_KEY,
+      // Next also prerenders client components on the server.
+      skipHydration: typeof window === "undefined",
       storage: createJSONStorage(() => emojiPersistStorage),
       partialize: (s) => ({ emojis: s.emojis }),
       onRehydrateStorage: () => (state) => {

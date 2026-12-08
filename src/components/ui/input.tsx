@@ -23,25 +23,26 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <input
-          ref={ref}
-          id={inputId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={
-            error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
-          }
-          className={cn(
-            "h-10 w-full rounded-[var(--radius-md)] border bg-[var(--surface-elevated)] px-3 text-[14px] text-[var(--text-primary)]",
-            "placeholder:text-[var(--text-tertiary)]",
-            "hover:border-[rgba(0,0,0,0.14)] dark:hover:border-[rgba(255,255,255,0.16)]",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2",
-            error
-              ? "border-red-500 focus-visible:ring-red-500"
-              : "border-[var(--border)]",
-            className
-          )}
-          {...props}
-        />
+        <span className="field-control">
+          <input
+            ref={ref}
+            id={inputId}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={
+              error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
+            }
+            className={cn(
+              "h-10 w-full rounded-[var(--radius-md)] border bg-[var(--surface-elevated)] px-3 text-[14px] text-[var(--text-primary)]",
+              "placeholder:text-[var(--text-tertiary)]",
+              "hover:border-[rgba(0,0,0,0.14)] dark:hover:border-[rgba(255,255,255,0.16)]",
+              error
+                ? "border-red-500"
+                : "border-[var(--border)]",
+              className
+            )}
+            {...props}
+          />
+        </span>
         {error ? (
           <p
             id={`${inputId}-error`}

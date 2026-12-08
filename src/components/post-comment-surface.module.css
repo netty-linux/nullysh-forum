@@ -1,0 +1,100 @@
+.inline {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 var(--thread-bottom, 0px);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: min(82dvh, calc(var(--thread-viewport, 100dvh) - var(--space-4)), 42rem);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: var(--shadow-lg);
+}
+
+.sheet[open] { animation: enter var(--duration-base) var(--ease-out) both; }
+.sheet::backdrop { background: rgb(0 0 0 / .46); }
+:global(html):has(.sheet[open]) { overflow: hidden; }
+
+.shell { display: flex; flex-direction: column; height: 100%; }
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.header h2 { margin: 0; font-size: var(--text-18); font-weight: 600; }
+
+.close, .optionsButton, .menuItem, .primaryAction.primaryAction {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+}
+
+.close:hover { background: var(--surface); color: var(--text-primary); }
+.close:focus-visible, .optionsButton:focus-visible, .menuItem:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.thread {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+
+.thread > * + * { margin-block-start: var(--space-3); }
+
+.composer {
+  flex: none;
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--border);
+}
+
+.menuItem:focus-visible {
+  outline-offset: -2px;
+  background: var(--surface);
+}
+
+.menu {
+  box-shadow: var(--shadow-md);
+  animation: menu-in var(--duration-fast) var(--ease-out) both;
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(var(--space-4)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(calc(-1 * var(--space-1))); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open], .menu { animation: none; }
+}

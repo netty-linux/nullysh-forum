@@ -1,6 +1,11 @@
-import { isNeonStaging } from "@/lib/neon-preview";
-import { noticeId, readStagingFeed, withNeonStaging } from "@/lib/server/neon/staging";
+import { isHostedNeon } from "@/lib/neon-preview";
+import { noticeId, readHostedNeonFeed, withHostedNeon } from "@/lib/server/neon/runtime";
 import { clearNotificationHistory, interactWithPost, markNotificationsRead, publishPost, readNotifications } from "@/lib/server/neon/feed.mjs";
+
+import { updateOwnPreferences, updateOwnProfile } from "@/lib/server/neon/profile";
+
+import { mediaKind, readProfileMedia, writeProfileMedia } from "@/lib/server/neon/profile-media";
+import { readPrivacy, updatePrivacy } from "@/lib/server/neon/profile-privacy";
 
 type Context = { params: Promise<{ action: string[] }> };
 
@@ -35,28 +40,64 @@ async function readBody(request: Request) {
 }
 
 export async function GET(request: Request, { params }: Context) {
-  if (!isNeonStaging()) return json({}, 404);
+  if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
+  const media = /^media\/([a-zA-Z0-9_-]{1,128})\/(avatar|banner)$/.exec(route);
+  if (media) return withHostedNeon(async ({ pool, viewer }) => {
+    const account = await viewer(request.headers);
+    return account ? readProfileMedia(pool, account.id, media[1], media[2]) : json({}, 401);
+  });
   const query = new URL(request.url).searchParams;
   if (route === "feed") {
-    const result = await readStagingFeed(request.headers, query);
+    const result = await readHostedNeonFeed(request.headers, query);
     return result.status === 200 ? json({ posts: result.feed.posts }) : json({}, result.status);
   }
   if (route !== "notifications") return json({}, 404);
   const filter = query.get("filter") ?? "all";
   if (!["all", "follow", "like", "comment", "unread"].includes(filter)) return json({}, 400);
-  return withNeonStaging(async ({ pool, viewer }) => {
+  return withHostedNeon(async ({ pool, viewer }) => {
     const user = await viewer(request.headers);
     return user ? json(await readNotifications(pool, user.id, filter, true)) : json({}, 401);
   });
 }
 
 export async function POST(request: Request, { params }: Context) {
-  if (!isNeonStaging()) return json({}, 404);
+  if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
+  const kind = route.startsWith("account/media/") ? route.slice("account/media/".length) : "";
+  if (mediaKind.test(kind)) return withHostedNeon(async ({ pool, origin, viewer }) => {
+    if (request.headers.get("origin") !== origin) return json({}, 403);
+    const account = await viewer(request.headers);
+    if (!account) return json({}, 401);
+    return new Response(null, { status: await writeProfileMedia(pool, account.id, kind, request) });
+  });
+  if (route === "account/privacy") return withHostedNeon(async ({ pool, origin, viewer }) => {
+    if (request.headers.get("origin") !== origin) return json({}, 403);
+    const account = await viewer(request.headers);
+    if (!account) return json({}, 401);
+    const input = await readBody(request);
+    if (!input) return json({}, 400);
+    const status = await updatePrivacy(pool, account.id, input);
+    return status === 200 ? json(await readPrivacy(pool, account.id)) : json({}, status);
+  });
+  if (route === "account/profile" || route === "account/preferences") {
+    return withHostedNeon(async ({ pool, origin, viewer }) => {
+      if (request.headers.get("origin") !== origin) return json({}, 403);
+      const account = await viewer(request.headers);
+      if (!account) return json({}, 401);
+      const input = await readBody(request);
+      if (!input) return json({ error: "Perfil inválido." }, 400);
+      if (route === "account/preferences") {
+        const settings = await updateOwnPreferences(pool, account.id, input);
+        return settings ? json({ settings }) : json({}, 403);
+      }
+      const result = await updateOwnProfile(pool, account, input);
+      return json(result, result.status);
+    });
+  }
   const interaction = /^posts\/([a-z0-9-]{1,80})\/(like|comment|repost|save|follow)$/.exec(route);
   const notification = /^notifications\/([^/]+)\/read$/.exec(route);
-  return withNeonStaging(async ({ pool, origin, viewer }) => {
+  return withHostedNeon(async ({ pool, origin, viewer }) => {
     if (request.headers.get("origin") !== origin) return json({}, 403);
     const user = await viewer(request.headers);
     if (!user) return json({}, 401);

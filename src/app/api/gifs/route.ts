@@ -26,6 +26,7 @@ type GiphyImage = {
 type GiphyGif = {
   id: string;
   title?: string;
+  rating?: string;
   images?: {
     fixed_width?: GiphyImage;
     fixed_width_small?: GiphyImage;
@@ -43,7 +44,19 @@ type GiphyGif = {
  * Mapeia Giphy → sempre variantes leves.
  * Nunca devolve original/giphy.gif no `url` (evita 5–15 MB no feed).
  */
+function trustedGifMedia(value: string | null | undefined): value is string {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+      /^(?:media\d*|i)\.giphy\.com$/i.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function mapGiphy(g: GiphyGif): GifItem | null {
+  if (g.rating?.toLowerCase() !== "g" || !/^[a-zA-Z0-9]{1,80}$/.test(g.id)) return null;
   const img = g.images || {};
 
   // Picker: o menor possível
@@ -70,14 +83,14 @@ function mapGiphy(g: GiphyGif): GifItem | null {
     img.original?.mp4 ||
     null;
 
-  if (!previewUrl || !displayUrl) return null;
+  if (!trustedGifMedia(previewUrl) || !trustedGifMedia(displayUrl)) return null;
 
   return {
     id: `giphy-${g.id}`,
     title: g.title || "GIF",
     previewUrl,
     url: displayUrl,
-    mp4Url,
+    mp4Url: trustedGifMedia(mp4Url) ? mp4Url : null,
     width: Number(
       img.fixed_width?.width ||
         img.fixed_width_small?.width ||
@@ -93,83 +106,35 @@ function mapGiphy(g: GiphyGif): GifItem | null {
   };
 }
 
-/**
- * Busca GIFs de verdade na internet.
- * 1) Giphy API oficial (se GIPHY_API_KEY / NEXT_PUBLIC_GIPHY_API_KEY)
- * 2) Endpoint público do site Giphy (proxy-gif) — sem key, com busca por nome
- */
+/** Only the official, rated catalog. No unfiltered proxy fallback. */
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
-  const limit = Math.min(
-    48,
-    Math.max(8, Number(req.nextUrl.searchParams.get("limit") || 28) || 28)
-  );
-
-  const giphyKey =
-    process.env.GIPHY_API_KEY?.trim() ||
-    process.env.NEXT_PUBLIC_GIPHY_API_KEY?.trim() ||
-    "";
-
-  if (giphyKey) {
-    try {
-      const path = q
-        ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(giphyKey)}&q=${encodeURIComponent(q)}&limit=${limit}&rating=pg-13&lang=pt`
-        : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(giphyKey)}&limit=${limit}&rating=pg-13`;
-      const res = await fetch(path, { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { data?: GiphyGif[] };
-        const list = (data.data || [])
-          .map(mapGiphy)
-          .filter((x): x is GifItem => !!x);
-        if (list.length) {
-          return NextResponse.json({
-            ok: true,
-            source: "giphy-api",
-            gifs: list,
-          });
-        }
-      }
-    } catch (e) {
-      console.warn("[api/gifs] giphy-api", e);
-    }
+  const n = Number(req.nextUrl.searchParams.get("limit") || 24);
+  const limit = Number.isFinite(n) ? Math.min(32, Math.max(1, Math.trunc(n))) : 24;
+  const key = process.env.NODE_ENV === "development" ? process.env.GIPHY_API_KEY?.trim() : "";
+  if (q.length > 80) {
+    return NextResponse.json({ ok: false, gifs: [], error: "Use até 80 caracteres na busca." }, { status: 400 });
   }
-
+  const unavailable = () => NextResponse.json({
+    ok: false, gifs: [], source: "none", error: "Catálogo de GIFs indisponível.",
+  }, { status: 503 });
+  if (!key) return unavailable();
+  const endpoint = new URL(q ? "https://api.giphy.com/v1/gifs/search" : "https://api.giphy.com/v1/gifs/trending");
+  endpoint.searchParams.set("api_key", key);
+  endpoint.searchParams.set("limit", String(limit));
+  endpoint.searchParams.set("rating", "g");
+  if (q) {
+    endpoint.searchParams.set("q", q);
+    endpoint.searchParams.set("lang", "pt");
+  }
   try {
-    const term = q || "trending";
-    const path = `https://giphy.com/api/v1/proxy-gif/search?q=${encodeURIComponent(term)}&limit=${limit}&offset=0`;
-    const res = await fetch(path, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-        Referer: "https://giphy.com/",
-      },
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { data?: GiphyGif[] };
-      const list = (data.data || [])
-        .map(mapGiphy)
-        .filter((x): x is GifItem => !!x);
-      if (list.length) {
-        return NextResponse.json({
-          ok: true,
-          source: "giphy-proxy",
-          gifs: list,
-          query: term,
-        });
-      }
-    } else {
-      console.warn("[api/gifs] proxy status", res.status);
-    }
-  } catch (e) {
-    console.warn("[api/gifs] giphy-proxy", e);
+    const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "error" });
+    if (!response.ok) return unavailable();
+    const data = await response.json() as { data?: GiphyGif[] };
+    const gifs = (Array.isArray(data.data) ? data.data : []).slice(0, limit).map(mapGiphy)
+      .filter((item): item is GifItem => !!item);
+    return NextResponse.json({ ok: true, source: "giphy-api", gifs });
+  } catch {
+    return unavailable();
   }
-
-  return NextResponse.json({
-    ok: false,
-    source: "none",
-    gifs: [],
-    error: "Nenhum GIF encontrado. Tente outro termo.",
-  });
 }

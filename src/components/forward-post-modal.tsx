@@ -161,8 +161,8 @@ export function ForwardPostModal({ open, onClose, post }: Props) {
               reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.97 }
             }
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
             className={cn(
               "relative z-10 flex w-full max-w-md flex-col",
               "max-h-[min(88dvh,560px)] overflow-hidden",
@@ -199,14 +199,16 @@ export function ForwardPostModal({ open, onClose, post }: Props) {
                   size={16}
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
                 />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar por nome ou @"
-                  className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2 pl-9 pr-3 text-[14px] outline-none focus:border-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                  autoComplete="off"
-                />
+                <span className="field-control rounded-[var(--radius-xl)]">
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Buscar por nome ou @"
+                    className="h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50 py-2 pl-9 pr-3 text-[14px] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                    autoComplete="off"
+                  />
+                </span>
               </label>
             </div>
 
@@ -263,13 +265,15 @@ export function ForwardPostModal({ open, onClose, post }: Props) {
             </div>
 
             <div className="space-y-3 border-t border-neutral-100 px-4 py-4 dark:border-zinc-800">
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value.slice(0, 200))}
-                placeholder="Mensagem opcional…"
-                className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-[14px] outline-none focus:border-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-              />
+              <span className="field-control rounded-[var(--radius-xl)]">
+                <input
+                  type="text"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value.slice(0, 200))}
+                  placeholder="Mensagem opcional…"
+                  className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-[14px] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              </span>
               {error && (
                 <p className="text-[12px] font-medium text-red-600">{error}</p>
               )}

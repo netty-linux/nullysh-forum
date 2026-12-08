@@ -7,22 +7,38 @@ const DB_NAME = "nullysh-media-v1";
 const STORE = "blobs";
 const DB_VERSION = 1;
 
+let connection: Promise<IDBDatabase> | undefined;
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (connection) return connection;
+  connection = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === "undefined") {
       reject(new Error("IndexedDB indisponível"));
       return;
     }
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onerror = () => reject(req.error ?? new Error("IDB open failed"));
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        connection = undefined;
+      };
+      db.onclose = () => { connection = undefined; };
+      resolve(db);
+    };
+    req.onblocked = () => reject(new Error("IDB open blocked"));
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE);
       }
     };
+  }).catch((error) => {
+    connection = undefined;
+    throw error;
   });
+  return connection;
 }
 
 export function isDataUrl(v: string | null | undefined): boolean {
@@ -48,6 +64,7 @@ export async function mediaSet(key: string, value: string): Promise<void> {
     const tx = db.transaction(STORE, "readwrite");
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("IDB write failed"));
+    tx.onabort = tx.onerror;
     tx.objectStore(STORE).put(value, key);
   });
 }
@@ -76,6 +93,7 @@ export async function mediaDelete(key: string): Promise<void> {
       const tx = db.transaction(STORE, "readwrite");
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("IDB delete failed"));
+      tx.onabort = tx.onerror;
       tx.objectStore(STORE).delete(key);
     });
   } catch {

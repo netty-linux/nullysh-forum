@@ -1,0 +1,30 @@
+.menu {
+  position: fixed;
+  z-index: 105;
+  visibility: hidden;
+  inline-size: min(14rem, calc(100vw - var(--space-4)));
+  display: grid;
+  gap: 2px;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+
+.menu button svg { flex: none; }
+.menu button:is(:hover, :focus-visible) { background: var(--surface); }
+.menu button:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }

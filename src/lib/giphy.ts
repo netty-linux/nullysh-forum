@@ -6,6 +6,7 @@
  */
 
 import { lightenGifUrl } from "@/lib/gif-optimize";
+import { LOCAL_DEV_MODE } from "@/lib/supabase/config";
 
 export type GifItem = {
   id: string;
@@ -17,7 +18,7 @@ export type GifItem = {
   height: number;
 };
 
-const FALLBACK_GIFS: GifItem[] = [
+const FALLBACK_GIFS: GifItem[] = LOCAL_DEV_MODE ? [
   {
     id: "fallback-this-is-fine",
     title: "This is fine",
@@ -72,7 +73,7 @@ const FALLBACK_GIFS: GifItem[] = [
     width: 200,
     height: 112,
   },
-];
+] : [];
 
 function normalizeGifItem(g: GifItem): GifItem {
   return {

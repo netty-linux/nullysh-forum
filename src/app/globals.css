@@ -57,7 +57,6 @@
   --duration-slow: 300ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
   --press-scale: 0.97;
   --tap-duration: 160ms;
@@ -433,7 +432,7 @@ a:not(.no-press) {
   transition:
     background-color var(--hover-duration) var(--ease-out),
     color var(--hover-duration) var(--ease-out),
-    transform var(--tap-duration) var(--ease-spring),
+    transform var(--tap-duration) var(--ease-out),
     box-shadow var(--hover-duration) var(--ease-out);
 }
 
@@ -477,13 +476,13 @@ a:not(.no-press) {
   opacity: 1;
 }
 
-/* Like spring: 1 → 1.25 → 1 */
+/* Brief feedback for post actions */
 @keyframes like-pop {
   0% {
     transform: scale(1);
   }
   40% {
-    transform: scale(1.25);
+    transform: scale(1.06);
   }
   100% {
     transform: scale(1);
@@ -491,16 +490,13 @@ a:not(.no-press) {
 }
 
 .like-pop {
-  animation: like-pop var(--duration-fast) var(--ease-spring) both;
+  animation: like-pop var(--duration-fast) var(--ease-out) both;
 }
 
 @keyframes heart-fill {
   0% {
-    transform: scale(0.7);
+    transform: scale(0.94);
     opacity: 0.5;
-  }
-  50% {
-    transform: scale(1.15);
   }
   100% {
     transform: scale(1);
@@ -509,7 +505,7 @@ a:not(.no-press) {
 }
 
 .heart-fill {
-  animation: heart-fill var(--duration-fast) var(--ease-spring) both;
+  animation: heart-fill var(--duration-fast) var(--ease-out) both;
 }
 
 /* Counter slide (like count) */
@@ -594,13 +590,6 @@ html.dark .skeleton {
   syntax: "<angle>";
   initial-value: 0deg;
   inherits: false;
-}
-
-.hero-grid {
-  background-image:
-    linear-gradient(to right, rgb(31 31 31 / 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(31 31 31 / 0.06) 1px, transparent 1px);
-  background-size: 40px 40px;
 }
 
 .surface-card {
@@ -803,7 +792,82 @@ html.dark .skeleton {
   background: transparent;
 }
 
-/* Composer — no black focus square */
+/* Move the focus indicator to the rounded control container. */
+:where(.field-control) {
+  display: block;
+  min-inline-size: 0;
+  border-radius: var(--radius-md);
+}
+
+.field-control:focus-within {
+  --field-focus-color: var(--field-focus, var(--accent));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--field-focus-color) 65%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--field-focus-color) 12%, transparent);
+}
+
+.field-control:focus-within:has(> [aria-invalid="true"]) {
+  --field-focus-color: var(--danger);
+}
+
+.field-control > :is(input, textarea) {
+  display: block;
+  border-radius: inherit;
+}
+
+html.dark .field-control > .composer-input {
+  background-color: transparent !important;
+}
+
+.field-control > [aria-invalid="true"],
+html.dark .field-control > [aria-invalid="true"]:focus {
+  border-color: var(--danger) !important;
+}
+
+.field-control > :is(input, textarea):focus,
+html.dark .field-control > :is(input, textarea):focus {
+  outline: none;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .field-control:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Composer text fields delegate focus to the rounded wrapper. */
+.composer-field {
+  min-width: 0;
+  border: 1px solid var(--composer-field-border, transparent);
+  border-radius: var(--radius-md);
+}
+
+.composer-field:focus-within {
+  border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.composer-field:has(> textarea[aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+
+.composer-field > textarea {
+  display: block;
+  border-radius: inherit;
+}
+
+html.dark .composer-field > textarea {
+  background-color: transparent !important;
+}
+
+@media (forced-colors: active) {
+  .composer-field:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
 .composer-input:focus,
 .composer-input:focus-visible {
   outline: none !important;
@@ -889,18 +953,18 @@ html.dark :focus-visible {
   outline-color: #d4d4d4;
 }
 
-html.dark input,
+html.dark input:not(:where([data-forum-access] input)),
 html.dark textarea,
 html.dark select {
   background-color: #141414 !important;
   color: var(--text-primary) !important;
   border-color: rgba(255, 255, 255, 0.09) !important;
 }
-html.dark input::placeholder,
+html.dark input:not(:where([data-forum-access] input))::placeholder,
 html.dark textarea::placeholder {
   color: rgba(255, 255, 255, 0.35) !important;
 }
-html.dark input:focus,
+html.dark input:not(:where([data-forum-access] input)):focus,
 html.dark textarea:focus,
 html.dark select:focus {
   border-color: rgba(255, 255, 255, 0.22) !important;
@@ -957,12 +1021,6 @@ html.dark .border-emerald-200 {
 html.dark .text-emerald-600,
 html.dark .text-emerald-800 {
   color: #6ee7b7 !important;
-}
-
-html.dark .hero-grid {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
 }
 
 /* prefers-reduced-motion — keep opacity only */
@@ -1101,4 +1159,365 @@ html.dark .hero-grid {
 .pixel-art {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+/* Organic UI · preto mineral, papel e curvas controladas. */
+:root {
+  --organic-paper: #fbfaf7;
+  --organic-canvas: #f5f4f0;
+  --organic-panel: #ffffff;
+  --organic-silver: #d8d5cf;
+  --organic-ink: #1c1c1b;
+  --organic-ink-soft: #42413f;
+  --organic-dot: #1c1c1b16;
+  --organic-border: #dedbd4;
+  --organic-curve: var(--space-6) var(--space-5) var(--space-6) var(--space-5);
+}
+
+html.dark {
+  --organic-canvas: #151515;
+  --organic-panel: #20201f;
+  --organic-border: #333331;
+  --organic-dot: #ffffff16;
+}
+
+.organic-home,
+.organic-shell,
+.organic-auth {
+  background-color: var(--organic-canvas);
+}
+
+.organic-hero,
+.organic-auth {
+  background-image: radial-gradient(var(--organic-dot) 1px, transparent 1px);
+  background-size: var(--space-3) var(--space-3);
+}
+
+.organic-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .organic-hero-grid {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: var(--space-6);
+    min-height: 31rem;
+  }
+}
+
+.organic-title {
+  color: var(--organic-ink);
+}
+
+.organic-kicker,
+.organic-coordinate {
+  font: 500 var(--text-13) / 1.3 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--organic-ink-soft);
+}
+
+.organic-kicker {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--organic-border);
+  border-radius: var(--radius-full);
+  background: var(--organic-panel);
+}
+
+.organic-kicker::before {
+  content: "";
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--organic-ink);
+}
+
+.organic-artwork {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+}
+
+.organic-motif {
+  width: min(100%, 27rem);
+  height: auto;
+  max-height: 19rem;
+  transform-origin: center;
+}
+
+@media (min-width: 768px) {
+  .organic-motif {
+    max-height: none;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .organic-motif {
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+  .organic-artwork:hover .organic-motif {
+    transform: translateY(calc(-1 * var(--space-1))) rotate(-2deg);
+  }
+}
+
+.organic-coordinate {
+  justify-self: end;
+  margin-inline: var(--space-4);
+}
+
+.organic-header,
+.organic-rail {
+  background: var(--organic-panel);
+  border-color: var(--organic-border);
+}
+
+.organic-nav-item {
+  border-radius: var(--radius-full);
+}
+
+.organic-nav-item:focus-visible,
+.organic-action:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.organic-action {
+  display: inline-flex;
+  min-height: calc(var(--space-6) + var(--space-3));
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-size: var(--text-14);
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.organic-action-primary,
+.organic-cta {
+  background: var(--organic-ink);
+  color: var(--organic-paper);
+}
+.organic-action-primary:hover {
+  background: var(--organic-ink-soft);
+}
+.organic-action-secondary,
+.organic-action-inverse {
+  background: var(--organic-paper);
+  color: var(--organic-ink);
+  border-color: var(--organic-border);
+}
+.organic-action-secondary:hover,
+.organic-action-inverse:hover {
+  background: var(--organic-silver);
+}
+.organic-action-inverse-outline {
+  color: var(--organic-paper);
+  border-color: var(--organic-silver);
+}
+.organic-action-inverse-outline:hover {
+  background: var(--organic-ink-soft);
+}
+.organic-cta .organic-action:focus-visible {
+  outline-color: var(--organic-paper);
+}
+
+.organic-resources,
+.organic-footer {
+  border-top: 1px solid var(--organic-border);
+}
+
+.organic-surface {
+  background: var(--organic-panel);
+  border: 1px solid var(--organic-border);
+  border-radius: var(--organic-curve);
+  box-shadow: var(--shadow-sm);
+}
+
+.organic-feature:nth-child(even) {
+  border-radius: var(--space-5) var(--space-6) var(--space-5) var(--space-6);
+}
+
+.organic-feature-icon {
+  background: var(--organic-ink);
+  color: var(--organic-paper);
+  border-radius: 56% 44% 48% 52% / 48% 62% 38% 52%;
+}
+
+.organic-chat-list,
+.organic-profile-cover {
+  background-color: var(--organic-canvas);
+  background-image: radial-gradient(var(--organic-dot) 1px, transparent 1px);
+  background-size: var(--space-3) var(--space-3);
+}
+
+.organic-profile-cover {
+  border-start-start-radius: var(--space-6);
+  border-start-end-radius: var(--space-5);
+}
+
+.organic-auth-card {
+  border-radius: var(--organic-curve);
+  box-shadow: var(--shadow-md);
+}
+
+.organic-auth-heading {
+  background: var(--organic-ink);
+  border-color: var(--organic-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .organic-action,
+  .organic-motif {
+    transition: none;
+  }
+}
+
+/* Nullysh archive: matte black, warm highlights, and restrained elevated layers. */
+html.dark {
+  --background: #000000;
+  --foreground: #f3f0e8;
+  --muted: #b8b4aa;
+  --border: #2c2a28;
+  --surface: #0c0c0c;
+  --surface-elevated: #141413;
+  --surface-float: #1a1918;
+  --ink: #f3f0e8;
+  --accent: #f3f0e8;
+  --accent-fg: #000000;
+  --text-primary: #f3f0e8;
+  --text-secondary: #b8b4aa;
+  --text-tertiary: #a09c92;
+  --organic-canvas: #000000;
+  --organic-panel: #111110;
+  --organic-border: #302e2b;
+  --organic-dot: #f3f0e823;
+}
+html.dark .text-white { color: var(--foreground) !important; }
+html.dark .text-\[\#1a1a1a\] { color: var(--text-primary) !important; }
+html.dark .organic-auth-heading { background: var(--surface-elevated); border-color: var(--border); }
+html.dark .organic-shell .composer-input { background-color: transparent !important; }
+
+/* Authenticated forum contrast. Include dialogs portaled outside the shell.
+   The legacy white token is a dark surface: do not use it as a text token. */
+html.dark:has(.organic-shell) :is(
+  .hover\:text-\[\#1f1f1f\]:hover,
+  .dark\:hover\:text-white:hover,
+  .hover\:text-white:hover,
+  .hover\:text-white\/80:hover,
+  .dark\:text-white
+) {
+  color: var(--text-primary);
+}
+
+html.dark:has(.organic-shell) :where(input, textarea)::placeholder {
+  color: var(--text-secondary) !important;
+}
+
+html.dark:has(.organic-shell) :is(
+  .text-white\/30, .text-white\/35, .text-white\/40, .text-white\/45,
+  .text-white\/50, .text-white\/55, .text-white\/60, .text-white\/70,
+  .dark\:text-zinc-500, .dark\:text-zinc-600
+) {
+  color: var(--text-secondary);
+}
+
+html.dark:has(.organic-shell) :is(.text-white\/80, .text-white\/90) {
+  color: var(--text-primary);
+}
+
+html.dark:has(.organic-shell) :is(
+  .dark\:text-zinc-500\/45, .dark\:text-zinc-500\/50, .dark\:text-zinc-500\/55
+) {
+  color: var(--text-tertiary);
+}
+
+html.dark:has(.organic-shell) :is(
+  .bg-\[\#1f1f1f\]:not(.nav-item),
+  .hover\:bg-\[\#2a2a2a\]:hover
+),
+html.dark:has(.organic-shell) :is(
+  .bg-\[\#1f1f1f\]:not(.nav-item),
+  .hover\:bg-\[\#2a2a2a\]:hover
+) :is(.text-white, .dark\:text-white, .text-white\/50, .text-white\/70, .text-white\/80, .text-white\/90) {
+  color: var(--accent-fg) !important;
+}
+
+html.dark:has(.organic-shell) .post-action.text-neutral-400:not(:hover):not(:disabled) {
+  color: var(--text-secondary);
+}
+
+html.dark:has(.organic-shell) button[class~="bg-[var(--accent)]"][class~="text-[var(--accent-fg)]"]:disabled {
+  background-color: #393733;
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* Camadas do fórum autenticado. O portal, o acesso e o rodapé mantêm a identidade pública. */
+html.dark:has(.organic-shell) {
+  --background: #181a1c;
+  --surface: #1c1f21;
+  --surface-elevated: #272a2d;
+  --surface-float: #303438;
+  --organic-canvas: #181a1c;
+  --organic-panel: #232628;
+  --organic-border: #383d40;
+  --organic-dot: #f3f0e814;
+  --border: #383d40;
+  --forum-rail: #1d2022;
+  --color-white: #232628;
+  --text-secondary: #c3c4c2;
+  --text-tertiary: #afb2b0;
+}
+
+html.dark .organic-shell {
+  background:
+    radial-gradient(ellipse 66rem 35rem at 53% -9rem, #222629 0%, transparent 83%),
+    var(--organic-canvas);
+}
+
+html.dark .organic-shell :is(.organic-rail, .organic-header) {
+  background-color: var(--forum-rail);
+  border-color: var(--organic-border);
+}
+
+html.dark .organic-shell .organic-rail > .bg-white,
+html.dark .organic-shell .organic-rail > div > .bg-white {
+  background-color: var(--forum-rail);
+}
+
+html.dark .organic-shell .organic-nav-item[aria-current="page"] {
+  background-color: #c7ff3915;
+  color: #d9fb87;
+}
+
+/* Identidade da home aplicada ao acesso do fórum. */
+:root {
+  --access-paper: #f8f6f1;
+  --access-canvas: var(--access-paper);
+  --access-surface: var(--organic-paper);
+  --access-ink: #121212;
+  --access-muted: var(--organic-ink-soft);
+  --access-forest: #28633c;
+  --access-forest-deep: #193d25;
+  --access-leaf: #538263;
+  --access-water: #7fc9f0;
+  --access-sand: #eedfcd;
+  --access-sun: #fec405;
+  --access-focus: var(--access-forest);
+  --access-border: color-mix(in srgb, var(--access-ink) 16%, transparent);
+  --access-error: #a82621;
+  --access-input-border: color-mix(in srgb, var(--access-muted) 50%, transparent);
+  --access-control: calc(var(--space-6) + var(--space-2));
+  --access-layout: 72rem;
 }

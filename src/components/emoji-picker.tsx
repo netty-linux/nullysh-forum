@@ -15,7 +15,6 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
-import Link from "next/link";
 import {
   useMemo,
   useRef,
@@ -192,7 +191,7 @@ export function EmojiPicker({
       )}
     >
       {/* Tabs estilo Discord */}
-      <div className="flex items-center gap-1 border-b border-white/10 px-2 pt-2">
+      <div className="flex items-center gap-1 border-b forum-hairline px-2 pt-2">
         <button
           type="button"
           onClick={() => {
@@ -240,8 +239,8 @@ export function EmojiPicker({
       </div>
 
       {/* Busca */}
-      <div className="border-b border-white/10 px-3 py-2">
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5">
+      <div className="border-b forum-hairline px-3 py-2">
+        <div className="field-control flex items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5">
           <span className="text-white/40">⌕</span>
           <input
             value={query}
@@ -249,7 +248,7 @@ export function EmojiPicker({
             placeholder={
               tab === "custom" ? "Buscar :nome:" : "Buscar emoji…"
             }
-            className="composer-input h-7 flex-1 border-0 bg-transparent text-sm text-white placeholder:text-white/35 outline-none focus:outline-none focus-visible:outline-none"
+            className="composer-input h-7 border-0 bg-transparent text-sm text-white placeholder:text-white/35 flex-1 min-w-0"
           />
         </div>
       </div>
@@ -297,14 +296,6 @@ export function EmojiPicker({
                     Você já consegue ver os emojis custom no feed e na bio.
                     Só VIP cria e envia :shortcodes: personalizados.
                   </p>
-                  <Link
-                    href="/pricing"
-                    onClick={onClose}
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-black"
-                  >
-                    <CrownSimple size={12} weight="fill" />
-                    Obter VIP
-                  </Link>
                 </div>
                 {/* Catálogo só leitura — free visualiza, não envia */}
                 {filteredCustom.length > 0 ? (
@@ -380,7 +371,7 @@ export function EmojiPicker({
                         }
                       />
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2">
+                        <div className="field-control flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2">
                           <span className="text-sm text-white/40">:</span>
                           <input
                             value={name}
@@ -389,7 +380,7 @@ export function EmojiPicker({
                             }
                             placeholder="NomeDoEmoji"
                             maxLength={32}
-                            className="composer-input h-9 flex-1 border-0 bg-transparent text-sm text-white placeholder:text-white/30 outline-none focus:outline-none focus-visible:outline-none"
+                            className="composer-input h-9 border-0 bg-transparent text-sm text-white placeholder:text-white/30 flex-1 min-w-0"
                           />
                           <span className="text-sm text-white/40">:</span>
                         </div>

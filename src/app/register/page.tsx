@@ -1,7 +1,6 @@
-import { NeonGoogleAccess } from "@/components/neon-google-access";
-import LegacyPage from "./legacy-page";
+import { ForumAccess } from "@/components/forum-access";
 import { isNeonPreview } from "@/lib/neon-preview";
 
 export default function RegisterPage() {
-  return isNeonPreview() ? <NeonGoogleAccess mode="register" /> : <LegacyPage />;
+  return <ForumAccess mode="register" neonPreview={isNeonPreview()} />;
 }

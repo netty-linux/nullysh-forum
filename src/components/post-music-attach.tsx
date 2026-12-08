@@ -188,22 +188,24 @@ export function PostMusicAttach({ value, onChange, className }: Props) {
         Cole um link do YouTube (melhor autoplay), Spotify ou SoundCloud e
         clique em <strong className="font-semibold">Buscar</strong>. O trecho
         toca quando o post está no centro da tela. Não enviamos áudio para o
-        servidor — só o link e o trecho.
+        servidor. Guardamos só o link e o trecho.
       </p>
       <div className="flex gap-2">
-        <input
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://open.spotify.com/… ou YouTube"
-          className="h-10 min-w-0 flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[13px] outline-none focus:border-[#1f1f1f] dark:border-zinc-700 dark:bg-zinc-950"
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void resolve();
-            }
-          }}
-        />
+        <span className="field-control min-w-0 flex-1 rounded-[var(--radius-xl)]">
+          <input
+            type="url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://open.spotify.com/… ou YouTube"
+            className="h-10 rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-[13px] dark:border-zinc-700 dark:bg-zinc-950 w-full"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void resolve();
+              }
+            }}
+          />
+        </span>
         <button
           type="button"
           onClick={() => void resolve()}

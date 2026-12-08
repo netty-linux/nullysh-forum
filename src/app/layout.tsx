@@ -5,25 +5,30 @@ import { PostsBridge } from "@/components/posts-bridge";
 import { SocialBridge } from "@/components/social-bridge";
 import { SupabaseAuthBridge } from "@/components/supabase-auth-bridge";
 import { ThemeProvider } from "@/components/theme-provider";
+import { FORUM_THEME_BOOTSTRAP } from "@/lib/forum-theme";
 import type { Metadata } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import localFont from "next/font/local";
+import Script from "next/script";
 import "./globals.css";
-import "./neon-staging.css";
+import "./forum-light.css";
 
 /**
  * Body/UI: Inter variable — features cv05/cv11/ss01 aproximam Chirp / gg sans.
  * Display: Satoshi (Fontshare) via CSS link — personalidade sem clone.
  */
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
   display: "swap",
-  weight: ["400", "500", "600"],
+  weight: "400 600",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  display: "swap",
+  weight: "100 900",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -32,37 +37,25 @@ export const metadata: Metadata = {
     template: "%s · Nullysh Forum",
   },
   description:
-    "Comunidade VIP da Nullysh: vídeos, materiais, cursos, bate-papo e rede social para criadores e founders.",
+    "A comunidade da Nullysh para compartilhar projetos, publicar e conversar.",
   icons: {
     icon: [
-      { url: "/favicon.png", type: "image/png", sizes: "32x32" },
-      { url: "/favicon-48.png", type: "image/png", sizes: "48x48" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/favicon-16.png?v=nullysh", type: "image/png", sizes: "16x16" },
+      { url: "/favicon-32.png?v=nullysh", type: "image/png", sizes: "32x32" },
+      { url: "/favicon-48.png?v=nullysh", type: "image/png", sizes: "48x48" },
+      { url: "/icon-192.png?v=nullysh", type: "image/png", sizes: "192x192" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" }],
-    shortcut: "/favicon.png",
+    apple: [{ url: "/apple-touch-icon.png?v=nullysh", type: "image/png", sizes: "180x180" }],
+    shortcut: "/favicon.ico?v=nullysh",
   },
   openGraph: {
     title: "Nullysh Forum",
     description:
-      "Espaço colaborativo VIP: tutoriais, IAs, ferramentas, assuntos e networking.",
+      "Feed e bate-papo para a comunidade Nullysh.",
     type: "website",
     locale: "pt_BR",
   },
 };
-
-/** Tema fixo light por enquanto (toggle de modo escuro desativado). */
-const themeInitScript = `
-(function(){
-  try {
-    var root = document.documentElement;
-    root.classList.remove('dark');
-    root.setAttribute('data-theme', 'light');
-    root.style.colorScheme = 'light';
-    try { localStorage.setItem('nullysh-theme', 'light'); } catch (e) {}
-  } catch (e) {}
-})();
-`;
 
 export default function RootLayout({
   children,
@@ -72,11 +65,12 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
+      data-theme="dark"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${geistMono.variable} dark h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {/* Satoshi — display / headings (Fontshare) */}
         <link
           href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600&display=swap"
@@ -88,7 +82,14 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full bg-background text-foreground antialiased">
+      <body
+        className="min-h-full bg-background text-foreground antialiased"
+        // Browser extensions can add attributes to the body before hydration.
+        suppressHydrationWarning
+      >
+        <Script id="forum-theme-bootstrap" strategy="beforeInteractive">
+          {FORUM_THEME_BOOTSTRAP}
+        </Script>
         <ThemeProvider>
           {isNeonPreview() ? children : (
             <SupabaseAuthBridge>
