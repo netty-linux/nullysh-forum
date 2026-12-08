@@ -24,14 +24,6 @@
       "id": "9982b19bc1634effa79a756043be2c4f"
     }
   ],
-  // Habilite R2 no dashboard Cloudflare antes do próximo deploy:
-  // https://dash.cloudflare.com → R2 → Enable
-  "r2_buckets": [
-    {
-      "binding": "VIDEOS_BUCKET",
-      "bucket_name": "nullysh-videos"
-    }
-  ],
   "d1_databases": [
     {
       "binding": "NULLYSH_FORUM_DB",
@@ -41,6 +33,7 @@
   ],
   "workers_dev": true,
   "vars": {
+    "NULLYSH_DISABLE_R2": "1",
     "NEXT_PUBLIC_NULLYSH_PAY_URL": "https://pay.nullysh.com",
     "NULLYSH_PAY_URL": "https://pay.nullysh.com"
   },
