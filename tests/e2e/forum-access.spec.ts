@@ -14,7 +14,10 @@ test("login mostra a nova composição e permite entrar pelo teclado", async ({ 
   await page.getByRole("radio", { name: "Membro" }).focus();
   await page.keyboard.press("Tab");
   await expect(name).toBeFocused();
-  await expect(name).toHaveCSS("outline-width", "2px");
+  await expect(name).toHaveCSS("outline-style", "none");
+  const nameField = name.locator("..");
+  await expect(nameField).not.toHaveCSS("box-shadow", "none");
+  await expect(nameField).not.toHaveCSS("border-radius", "0px");
   await expect(name).toHaveCSS("background-color", "rgb(248, 246, 241)");
   await expect(page.getByRole("button", { name: "Entrar como membro" })).toBeEnabled();
   await page.screenshot({ path: info.outputPath("nullysh-acesso-desktop.png") });
