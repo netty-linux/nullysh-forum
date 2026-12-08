@@ -473,8 +473,8 @@ test("anexos aprovados pertencem ao autor, seguem bloqueios e não podem ser rea
     assert.equal((await readFeed(pool,reader.id)).some(item=>item.id===post.id),false);
     await pool.query("UPDATE sandbox_feed.profiles SET active=false WHERE id=$1",[owner.id]);
     assert.equal((await visibleMedia(owner.id,imageId)).length,0);
-    await assert.rejects(pool.query("INSERT INTO sandbox_feed.post_media(id,owner_id,mime) VALUES ($1,$2,'image/png')",[randomUUID(),reader.id]),{code:"23514"});
     for(let i=0;i<6;i++) assert.equal((await pool.query("SELECT sandbox_feed.consume_media_allowance($1) AS allowed",[reader.id])).rows[0].allowed,true);
     assert.equal((await pool.query("SELECT sandbox_feed.consume_media_allowance($1) AS allowed",[reader.id])).rows[0].allowed,false);
+    await assert.rejects(pool.query("INSERT INTO sandbox_feed.post_media(id,owner_id,mime) VALUES ($1,$2,'image/png')",[randomUUID(),reader.id]),{code:"23514"});
   } finally { await close(); }
 });
