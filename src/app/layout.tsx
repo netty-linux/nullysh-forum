@@ -1,3 +1,4 @@
+import { isNeonPreview } from "@/lib/neon-preview";
 import { ChatBridge } from "@/components/chat-bridge";
 import { EmojiBridge } from "@/components/emoji-bridge";
 import { PostsBridge } from "@/components/posts-bridge";
@@ -7,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import "./neon-staging.css";
 
 /**
  * Body/UI: Inter variable — features cv05/cv11/ss01 aproximam Chirp / gg sans.
@@ -88,15 +90,17 @@ export default function RootLayout({
       </head>
       <body className="min-h-full bg-background text-foreground antialiased">
         <ThemeProvider>
-          <SupabaseAuthBridge>
-            <PostsBridge>
-              <ChatBridge>
-                <SocialBridge>
-                  <EmojiBridge>{children}</EmojiBridge>
-                </SocialBridge>
-              </ChatBridge>
-            </PostsBridge>
-          </SupabaseAuthBridge>
+          {isNeonPreview() ? children : (
+            <SupabaseAuthBridge>
+              <PostsBridge>
+                <ChatBridge>
+                  <SocialBridge>
+                    <EmojiBridge>{children}</EmojiBridge>
+                  </SocialBridge>
+                </ChatBridge>
+              </PostsBridge>
+            </SupabaseAuthBridge>
+          )}
         </ThemeProvider>
       </body>
     </html>
