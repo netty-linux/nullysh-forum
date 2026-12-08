@@ -35,7 +35,7 @@ const appConfig = readFileSync(join(project, "next.config.ts"), "utf8");
 // Cloudflare bindings are not part of this offline development test.
 const nextConfig = appConfig
   .replace(/^import\s+\{\s*initOpenNextCloudflareForDev\s*\}\s+from\s+["']@opennextjs\/cloudflare["'];?\r?\n/m, "")
-  .replace(/^(?:if \(!neonPreview\) )?initOpenNextCloudflareForDev\(\);?\r?\n/m, "");
+  .replace(/^(?:if \(process\.env\.NODE_ENV === "development" && !neonPreview\) )?initOpenNextCloudflareForDev\(\);?\r?\n/m, "");
 if (nextConfig.includes("initOpenNextCloudflareForDev(")) {
   throw new Error("The offline test server cannot initialize Cloudflare bindings.");
 }

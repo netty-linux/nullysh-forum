@@ -85,4 +85,4 @@ export default nextConfig;
 
 // Integra bindings Cloudflare no `next dev` (quando wrangler/dev.vars existirem)
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-if (!neonPreview) initOpenNextCloudflareForDev();
+if (process.env.NODE_ENV === "development" && !neonPreview) initOpenNextCloudflareForDev();
