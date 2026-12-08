@@ -7,7 +7,7 @@ import { SupabaseAuthBridge } from "@/components/supabase-auth-bridge";
 import { ThemeProvider } from "@/components/theme-provider";
 import { FORUM_THEME_BOOTSTRAP } from "@/lib/forum-theme";
 import type { Metadata } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
 import "./forum-light.css";
@@ -16,16 +16,19 @@ import "./forum-light.css";
  * Body/UI: Inter variable — features cv05/cv11/ss01 aproximam Chirp / gg sans.
  * Display: Satoshi (Fontshare) via CSS link — personalidade sem clone.
  */
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
   display: "swap",
-  weight: ["400", "500", "600"],
+  weight: "400 600",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  display: "swap",
+  weight: "100 900",
+  adjustFontFallback: "Courier New",
 });
 
 export const metadata: Metadata = {
