@@ -61,6 +61,21 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
   });
 }
 
+/** @returns {Promise<Array<{ id: string, authorId: string, authorName: string, content: string, createdAt: Date, likes: number, comments: number }>>} */
+export async function readDiscoveryPosts(pool, viewer) {
+  return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
+    const { rows } = await client.query(
+      `SELECT post.id, post.author_id AS "authorId", post.author_name AS "authorName",
+         post.title AS content, post.created_at AS "createdAt",
+         (SELECT count(*)::int FROM sandbox_feed.likes WHERE post_id = post.id) AS likes,
+         (SELECT count(*)::int FROM sandbox_feed.comments WHERE post_id = post.id) AS comments
+       FROM sandbox_feed.posts AS post
+       WHERE NOT post.vip_only AND post.community_id IS NULL
+       ORDER BY post.created_at DESC, post.id LIMIT 200`,
+    );
+    return rows;
+  });
+}
 export async function readNotifications(pool, viewer, filter = "all", includeHistoryState = false) {
   return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
     const { rows: [result] } = await client.query(

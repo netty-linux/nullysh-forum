@@ -62,6 +62,15 @@ const nextConfig: NextConfig = {
       process.env.NULLYSH_PAY_URL ||
       "https://pay.nullysh.com",
   },
+  async redirects() {
+    if (process.env.NULLYSH_NEON_PRODUCTION !== "1") return [];
+    return [{
+      source: "/:path*",
+      has: [{ type: "host", value: "www.nullysh.com" }],
+      destination: "https://nullysh.com/:path*",
+      permanent: true,
+    }];
+  },
   async headers() {
     return [
       {

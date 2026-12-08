@@ -11,13 +11,14 @@ import { rankNeonPreviewFeed } from "@/lib/neon-preview-rank";
 export type PreviewFeedPost = PreviewPostInteractions & { entryId: string; createdAt: string; entryCreatedAt: string; title: string; authorName: string; repostedBy: string | null };
 
 export function NeonPreviewFeedList({
-  polling, posts, savedOnly, followingOnly, notificationId, profileName,
+  polling, posts, savedOnly, followingOnly, notificationId, postId, profileName,
 }: {
   polling: boolean;
   posts: PreviewFeedPost[];
   savedOnly: boolean;
   followingOnly: boolean;
   notificationId?: string;
+  postId?: string;
   profileName?: string;
 }) {
   const [livePosts, setLivePosts] = useState<PreviewFeedPost[] | null>(null);
@@ -27,6 +28,8 @@ export function NeonPreviewFeedList({
     if (savedOnly) params.set("view", "saved");
     if (followingOnly) params.set("view", "following");
     if (notificationId !== undefined) params.set("notification", notificationId);
+
+    if (postId !== undefined) params.set("post", postId);
 
     if (polling) return pollNeonSnapshot<{ posts: PreviewFeedPost[] }>("/api/neon-preview/feed?" + params, (snapshot) => {
       setLivePosts(snapshot.posts);
@@ -51,11 +54,11 @@ export function NeonPreviewFeedList({
       setConnectionError("Sua sessão terminou. Entre novamente para ver o feed.");
     });
     return () => stream.close();
-  }, [polling, savedOnly, followingOnly, notificationId]);
+  }, [polling, savedOnly, followingOnly, notificationId, postId]);
 
-  const showingPost = notificationId !== undefined && profileName === undefined;
+  const showingPost = (notificationId !== undefined || postId !== undefined) && profileName === undefined;
   const currentPosts = livePosts ?? posts;
-  const orderedPosts = savedOnly || followingOnly || notificationId !== undefined ? currentPosts : rankNeonPreviewFeed(currentPosts);
+  const orderedPosts = savedOnly || followingOnly || notificationId !== undefined || postId !== undefined ? currentPosts : rankNeonPreviewFeed(currentPosts);
 
   if (connectionError) return <p role="status" className="text-[var(--text-14)] text-[var(--text-secondary)]">{connectionError}</p>;
   return (

@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { clearNotificationHistory, interactWithPost, markNotificationsRead, openSandbox, publishPost, readFeed, readNotificationDestination, readNotifications } from "./sandbox.mjs";
 
+import { readDiscoveryPosts } from "../../src/lib/server/neon/feed.mjs";
+
 const origin = "http://localhost:3102";
 
 test("a política PostgreSQL limita o feed por tipo de perfil e não vaza entre sessões", async () => {
@@ -21,6 +23,7 @@ test("a política PostgreSQL limita o feed por tipo de perfil e não vaza entre 
       ["", []],
     ]) {
       assert.deepEqual((await readFeed(pool, viewer)).filter(post => post.entryId === post.id).map(post => post.id).filter(id => ["community", "public", "vip"].includes(id)), expected, viewer);
+      assert.deepEqual((await readDiscoveryPosts(pool, viewer)).map(post => post.id), expected.includes("public") ? ["public"] : [], viewer);
     }
     const client = await pool.connect();
     try {

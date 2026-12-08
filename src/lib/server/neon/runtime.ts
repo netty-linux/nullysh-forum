@@ -77,10 +77,12 @@ export async function readHostedNeonFeed(headers: Headers, params: URLSearchPara
     const user = await viewer(headers);
     if (!user) return { status: 401 } as const;
     const id = params.get("notification");
+    const postId = params.get("post");
+    if (postId !== null && (!/^[a-z0-9-]{1,80}$/.test(postId) || id !== null)) return { status: 404 } as const;
     const destination = id && noticeId.test(id) ? await readNotificationDestination(pool, user.id, id) : undefined;
     if (id !== null && !destination) return { status: 404 } as const;
-    const posts = await readFeed(pool, user.id, params.get("view") === "saved", params.get("view") === "following", destination ?? undefined);
-    if (destination?.postId && !posts.length) return { status: 404 } as const;
+    const posts = await readFeed(pool, user.id, params.get("view") === "saved", params.get("view") === "following", destination ?? (postId ? { postId } : undefined));
+    if ((destination?.postId || postId) && !posts.length) return { status: 404 } as const;
     const { rows: [{ limit }] } = await pool.query("SELECT sandbox_feed.post_limit($1) AS limit", [user.id]);
     return {
       status: 200,
