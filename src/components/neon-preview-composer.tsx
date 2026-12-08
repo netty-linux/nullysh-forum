@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ComposerTool } from "@/components/ui/composer-tool";
 import { EmojiPicker } from "@/components/emoji-picker";
+import { NeonPostAttachments, type NeonAttachment } from "@/components/neon-post-attachments";
 import { publishWithIsland } from "@/lib/post-island";
 import type { UserPublic, Post } from "@/lib/types";
 
@@ -19,6 +20,8 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
   const ownTextarea = useRef<HTMLTextAreaElement>(null);
   const field = textareaRef ?? ownTextarea;
   const [showEmoji, setShowEmoji] = useState(false);
+  const [attachment, setAttachment] = useState<NeonAttachment | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
   const [text, setText] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +29,7 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
   const pending = useRef(false);
   const key = useRef<string | null>(null);
   const length = Array.from(text.trim()).length;
-  const canPublish = postLimit > 0 && length > 0 && length <= postLimit;
+  const canPublish = postLimit > 0 && (length > 0 || !!attachment?.id) && length <= postLimit && !mediaBusy && (!attachment || !!attachment.id);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,19 +46,20 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
       const response = await fetch("/api/neon-preview/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, key: key.current }),
+        body: JSON.stringify({ text, key: key.current, attachmentId: attachment?.id ?? null }),
       });
       const result = await response.json();
       if (!response.ok) {
         throw new Error(typeof result.error === "string" ? result.error : "Não foi possível publicar.");
       }
       return { id: result.id, authorId: user?.id ?? "", authorName: user?.name ?? firstName, authorAvatar: user?.avatar ?? "", authorAvatarUrl: user?.avatarUrl,
-        content: text.trim(), type: "discussion", likes: 0, dislikes: 0, comments: 0, likedBy: [], dislikedBy: [], savedBy: [], createdAt: new Date().toISOString(), vipOnly: false };
+        content: text.trim(), imageUrl: attachment?.imageUrl ?? null, gifUrl: attachment?.gifUrl ?? null, type: "discussion", likes: 0, dislikes: 0, comments: 0, likedBy: [], dislikedBy: [], savedBy: [], createdAt: new Date().toISOString(), vipOnly: false };
       };
-      if (user) await publishWithIsland(publish, { authorId: user.id }, source, { content: text, imageUrl: null, gifUrl: null, gifPreview: null });
+      if (user) await publishWithIsland(publish, { authorId: user.id }, source, { content: text, imageUrl: attachment?.imageUrl ?? null, gifUrl: attachment?.gifUrl ?? null, gifPreview: null });
       else await publish();
       key.current = null;
       setText("");
+      setAttachment(null);
       setPublished(true);
       router.refresh();
       onPublished?.();
@@ -99,9 +103,7 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
           <span className="sr-only" role="status">{published ? "Publicação enviada." : ""}</span>
           <div className="relative flex flex-wrap items-center justify-between gap-[var(--space-2)] border-t forum-hairline pt-[var(--space-3)]">
             {user && <div className="flex items-center gap-[var(--space-1)]">
-              <ComposerTool glyph="photo" disabled aria-label="Adicionar imagem — indisponível" title="Anexos indisponíveis nesta versão" />
               <ComposerTool glyph="emoji" selected={showEmoji} disabled={publishing} aria-label="Adicionar emoji" aria-expanded={showEmoji} onClick={() => setShowEmoji(!showEmoji)} />
-              <ComposerTool glyph="gif" disabled aria-label="Adicionar GIF — indisponível" title="Anexos indisponíveis nesta versão" />
             </div>}
             <div className="ml-auto flex items-center gap-[var(--space-3)]">
             <p id={countId} className="text-[var(--text-13)] tabular-nums text-[var(--text-secondary)]">
@@ -110,6 +112,7 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
             <Button type="submit" size="sm" disabled={!canPublish} loading={publishing}>Publicar</Button>
             </div>
           </div>
+          {user && <NeonPostAttachments disabled={publishing || !postLimit} attachment={attachment} onBusyChange={setMediaBusy} onChange={(value) => { setAttachment(value); key.current = null; setPublished(false); }} />}
           {user && <EmojiPicker open={showEmoji} onClose={() => setShowEmoji(false)} isVip={false} unicodeOnly variant="inline"
             onPickCustom={() => {}} onPickUnicode={(emoji) => {
               const input = field.current;

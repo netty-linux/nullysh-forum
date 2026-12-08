@@ -1,10 +1,13 @@
 import type { NextRequest } from "next/server";
+import { isHostedNeon } from "@/lib/neon-preview";
+import { approveHostedImage } from "@/lib/server/neon/post-media";
 import { approvePostImage, mediaUnavailable, screenStillImage } from "@/lib/server/media-moderation";
 import { authenticateMediaRequest, getMediaStorageAdmin, getModerationSettings } from "@/lib/server/media-moderation-adapters";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  if (isHostedNeon()) return approveHostedImage(request);
   const settings = getModerationSettings();
   const admin = getMediaStorageAdmin();
   // No external classification unless the approved workflow has been opted into.

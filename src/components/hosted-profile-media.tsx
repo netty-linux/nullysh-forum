@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ImageCropEditor } from "@/components/image-crop-editor";
 
 export function HostedProfileMedia({ avatar, banner }: { avatar: string | null; banner: string | null }) {
   const router = useRouter();
@@ -12,6 +13,33 @@ export function HostedProfileMedia({ avatar, banner }: { avatar: string | null; 
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  const [crop, setCrop] = useState<{ kind: "avatar" | "banner"; src: string } | null>(null);
+  useEffect(() => () => { if (crop) URL.revokeObjectURL(crop.src); }, [crop]);
+
+  function selectImage(kind: "avatar" | "banner", file: File) {
+    setError("");
+    if (!file.size || file.size > 4 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Escolha um JPEG, PNG ou WebP estático de até 4 MB para recortar.");
+      return;
+    }
+    setCrop({ kind, src: URL.createObjectURL(file) });
+  }
+
+  async function confirmCrop(dataUrl: string) {
+    if (!crop || pending.current) return;
+    const kind = crop.kind;
+    try {
+      const image = await (await fetch(dataUrl)).blob();
+      if (image.size > 524288) {
+        setError("O recorte ficou maior que 512 KB. Reduza a área e tente novamente.");
+        return;
+      }
+      setCrop(null);
+      await save(kind, new File([image], "profile.webp", { type: image.type }));
+    } catch {
+      setError("Não foi possível preparar o recorte. Escolha a imagem novamente.");
+    }
+  }
 
   async function save(kind: "avatar" | "banner", file?: File) {
     if (pending.current) return;
@@ -55,12 +83,14 @@ export function HostedProfileMedia({ avatar, banner }: { avatar: string | null; 
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
-            if (file) void save(kind, file);
+            if (file) selectImage(kind, file);
           }} />
         {image?.startsWith("/") && <Button variant="outline" loading={busy === kind} disabled={!!busy && busy !== kind} onClick={() => void save(kind)}>Remover {kind === "avatar" ? "foto" : "capa"}</Button>}
       </section>;
     })}
     {feedback && <p role="status">{feedback}</p>}
     {error && <p role="alert">{error}</p>}
+    {crop && <ImageCropEditor key={crop.src} open imageSrc={crop.src} kind={crop.kind}
+      onCancel={() => setCrop(null)} onConfirm={(dataUrl) => void confirmCrop(dataUrl)} />}
   </div>;
 }

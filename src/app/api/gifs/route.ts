@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readHostedMediaSettings } from "@/lib/server/hosted-media-settings";
 
 export const runtime = "nodejs";
 
@@ -111,7 +112,9 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   const n = Number(req.nextUrl.searchParams.get("limit") || 24);
   const limit = Number.isFinite(n) ? Math.min(32, Math.max(1, Math.trunc(n))) : 24;
-  const key = process.env.NODE_ENV === "development" ? process.env.GIPHY_API_KEY?.trim() : "";
+  const settings = await readHostedMediaSettings();
+  const enabled = process.env.NODE_ENV === "development" || settings.NULLYSH_ENABLE_GIF_CATALOG === "true";
+  const key = enabled ? settings.GIPHY_API_KEY?.trim() : "";
   if (q.length > 80) {
     return NextResponse.json({ ok: false, gifs: [], error: "Use até 80 caracteres na busca." }, { status: 400 });
   }
@@ -128,7 +131,7 @@ export async function GET(req: NextRequest) {
     endpoint.searchParams.set("lang", "pt");
   }
   try {
-    const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "error" });
+    const response = await fetch(endpoint.href, { cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "manual" });
     if (!response.ok) return unavailable();
     const data = await response.json() as { data?: GiphyGif[] };
     const gifs = (Array.isArray(data.data) ? data.data : []).slice(0, limit).map(mapGiphy)
