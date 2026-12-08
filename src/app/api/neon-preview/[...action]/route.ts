@@ -4,6 +4,9 @@ import { clearNotificationHistory, interactWithPost, markNotificationsRead, publ
 
 import { updateOwnPreferences, updateOwnProfile } from "@/lib/server/neon/profile";
 
+import { mediaKind, readProfileMedia, writeProfileMedia } from "@/lib/server/neon/profile-media";
+import { readPrivacy, updatePrivacy } from "@/lib/server/neon/profile-privacy";
+
 type Context = { params: Promise<{ action: string[] }> };
 
 function json(data: unknown, status = 200) {
@@ -39,6 +42,11 @@ async function readBody(request: Request) {
 export async function GET(request: Request, { params }: Context) {
   if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
+  const media = /^media\/([a-zA-Z0-9_-]{1,128})\/(avatar|banner)$/.exec(route);
+  if (media) return withHostedNeon(async ({ pool, viewer }) => {
+    const account = await viewer(request.headers);
+    return account ? readProfileMedia(pool, account.id, media[1], media[2]) : json({}, 401);
+  });
   const query = new URL(request.url).searchParams;
   if (route === "feed") {
     const result = await readHostedNeonFeed(request.headers, query);
@@ -56,6 +64,22 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   if (!isHostedNeon()) return json({}, 404);
   const route = (await params).action.join("/");
+  const kind = route.startsWith("account/media/") ? route.slice("account/media/".length) : "";
+  if (mediaKind.test(kind)) return withHostedNeon(async ({ pool, origin, viewer }) => {
+    if (request.headers.get("origin") !== origin) return json({}, 403);
+    const account = await viewer(request.headers);
+    if (!account) return json({}, 401);
+    return new Response(null, { status: await writeProfileMedia(pool, account.id, kind, request) });
+  });
+  if (route === "account/privacy") return withHostedNeon(async ({ pool, origin, viewer }) => {
+    if (request.headers.get("origin") !== origin) return json({}, 403);
+    const account = await viewer(request.headers);
+    if (!account) return json({}, 401);
+    const input = await readBody(request);
+    if (!input) return json({}, 400);
+    const status = await updatePrivacy(pool, account.id, input);
+    return status === 200 ? json(await readPrivacy(pool, account.id)) : json({}, status);
+  });
   if (route === "account/profile" || route === "account/preferences") {
     return withHostedNeon(async ({ pool, origin, viewer }) => {
       if (request.headers.get("origin") !== origin) return json({}, 403);

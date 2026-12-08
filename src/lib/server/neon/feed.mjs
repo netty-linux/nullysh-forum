@@ -55,6 +55,7 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
        ) AS entry
        WHERE (NOT $2 OR bookmark.post_id IS NOT NULL)
          AND ($4::text IS NULL OR post.id = $4)
+         AND ($2 OR $4::text IS NOT NULL OR $5::text IS NOT NULL OR sandbox_feed.filter_muted(post.author_id))
          AND ($5::text IS NULL OR post.author_id = $5)
        ORDER BY entry.published_at DESC, entry.id`,
       [viewer, savedOnly, followingOnly, postId, authorId],
@@ -72,7 +73,7 @@ export async function readDiscoveryPosts(pool, viewer) {
          (SELECT count(*)::int FROM sandbox_feed.likes WHERE post_id = post.id) AS likes,
          (SELECT count(*)::int FROM sandbox_feed.comments WHERE post_id = post.id) AS comments
        FROM sandbox_feed.posts AS post
-       WHERE NOT post.vip_only AND post.community_id IS NULL
+       WHERE NOT post.vip_only AND post.community_id IS NULL AND sandbox_feed.filter_muted(post.author_id)
        ORDER BY post.created_at DESC, post.id LIMIT 200`,
     );
     return rows;

@@ -426,3 +426,19 @@ test("perfis têm identificador único e preferências separadas por conta", asy
     await close();
   }
 });
+
+test("bloqueio restringe o feed nos dois sentidos e silêncio preserva links diretos", async () => {
+  const { pool, close } = await openSandbox({ origin });
+  try {
+    await pool.query("INSERT INTO sandbox_feed.profiles (id, role) VALUES ('privacy-reader', 'member')");
+    await pool.query("INSERT INTO sandbox_feed.posts (id, author_id, title) VALUES ('reply-preview', 'privacy-reader', 'Teste do leitor')");
+    await pool.query("INSERT INTO sandbox_feed.privacy_edges VALUES ('privacy-reader', 'fixture-author', 'mute')");
+    assert.equal((await readFeed(pool, "privacy-reader")).some(({ id }) => id === "public"), false);
+    assert.equal((await readFeed(pool, "privacy-reader", false, false, { postId: "public" })).length, 1);
+    await pool.query("INSERT INTO sandbox_feed.privacy_edges VALUES ('privacy-reader', 'fixture-author', 'block')");
+    assert.equal((await readFeed(pool, "privacy-reader", false, false, { postId: "public" })).length, 0);
+    assert.equal((await readFeed(pool, "fixture-author", false, false, { postId: "reply-preview" })).length, 0);
+  } finally {
+    await close();
+  }
+});

@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { Pool } from "pg";
 import { isEmailAllowed } from "@/lib/access-control";
 import { isHostedNeon, isNeonProduction } from "@/lib/neon-preview";
+import { filterHidden, readPrivacy } from "./profile-privacy";
 import { readFeed, readNotifications, readNotificationDestination } from "./feed.mjs";
 
 type HostedNeonEnv = {
@@ -81,8 +82,9 @@ export async function readHostedNeonFeed(headers: Headers, params: URLSearchPara
     if (postId !== null && (!/^[a-z0-9-]{1,80}$/.test(postId) || id !== null)) return { status: 404 } as const;
     const destination = id && noticeId.test(id) ? await readNotificationDestination(pool, user.id, id) : undefined;
     if (id !== null && !destination) return { status: 404 } as const;
-    const posts = await readFeed(pool, user.id, params.get("view") === "saved", params.get("view") === "following", destination ?? (postId ? { postId } : undefined));
-    if ((destination?.postId || postId) && !posts.length) return { status: 404 } as const;
+    const visiblePosts = await readFeed(pool, user.id, params.get("view") === "saved", params.get("view") === "following", destination ?? (postId ? { postId } : undefined));
+    if ((destination?.postId || postId) && !visiblePosts.length) return { status: 404 } as const;
+    const posts = id || postId || params.get("view") === "saved" ? visiblePosts : filterHidden(visiblePosts, (await readPrivacy(pool, user.id)).words);
     const { rows: [{ limit }] } = await pool.query("SELECT sandbox_feed.post_limit($1) AS limit", [user.id]);
     return {
       status: 200,
