@@ -24,7 +24,7 @@ function fixture(data) {
     if (Object.hasOwn(mocks,name)) return mocks[name];
     throw new Error('Unexpected dependency: '+name);
   }, async url => {
-    assert.equal(url.hostname, 'api.giphy.com');
+    assert.equal(new URL(url).hostname, 'api.giphy.com');
     return { ok: true, json: async () => ({ data }) };
   });
   return { api: mod.exports, pool, saved };

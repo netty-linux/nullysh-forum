@@ -47,7 +47,7 @@ test("GIF catalog rejects unrated or non-G items without consulting a proxy", as
     "@/lib/server/hosted-media-settings": { readHostedMediaSettings: async () => settings },
   };
   const fetch = async (url) => {
-    calls.push(url);
+    calls.push(new URL(url));
     return { ok: true, json: async () => ({ data: [
       item("good", "g"), item("bad", "r"), item("unknown", undefined),
       item("notcdn", "g", {fixed_width: {url: "https://fake.invalid/image.gif"}}),

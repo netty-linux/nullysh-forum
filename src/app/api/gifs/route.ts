@@ -131,7 +131,7 @@ export async function GET(req: NextRequest) {
     endpoint.searchParams.set("lang", "pt");
   }
   try {
-    const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "error" });
+    const response = await fetch(endpoint.href, { cache: "no-store", signal: AbortSignal.timeout(4_000), redirect: "manual" });
     if (!response.ok) return unavailable();
     const data = await response.json() as { data?: GiphyGif[] };
     const gifs = (Array.isArray(data.data) ? data.data : []).slice(0, limit).map(mapGiphy)

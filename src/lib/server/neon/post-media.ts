@@ -90,7 +90,7 @@ export async function approveHostedGif(pool: Pool, userId: string, input: Record
     if (!await consumeMediaAllowance(pool, userId)) return Response.json({ error: "Aguarde um minuto antes de adicionar outro anexo." }, { status: 429, headers: mediaResponseHeaders });
     const endpoint = new URL("https://api.giphy.com/v1/gifs/" + id);
     endpoint.searchParams.set("api_key", key);
-    const result = await fetch(endpoint, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000) });
+    const result = await fetch(endpoint.href, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(4000) });
     if (!result.ok) return unavailable();
     const { data } = await result.json() as { data?: { id?: string; rating?: string; images?: { fixed_width?: { webp?: string; url?: string } } } };
     const value = data?.images?.fixed_width?.webp || data?.images?.fixed_width?.url;
