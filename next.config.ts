@@ -46,9 +46,16 @@ const securityHeaders = [
   },
 ];
 
+const neonPreview = process.env.NODE_ENV === "development" && Boolean(process.env.NULLYSH_NEON_PREVIEW_TOKEN);
+
 const nextConfig: NextConfig = {
+  ...(neonPreview ? {
+    distDir: ".next/neon-preview",
+    typescript: { tsconfigPath: "tests/neon-sandbox/tsconfig.preview.local.json" },
+  } : {}),
   // ffmpeg.wasm: core via CDN (jsDelivr) — ver CSP + TODO self-host
   env: {
+    NULLYSH_NEON_STAGING: process.env.NULLYSH_NEON_STAGING === "1" ? "1" : "0",
     NEXT_PUBLIC_NULLYSH_PAY_URL:
       process.env.NEXT_PUBLIC_NULLYSH_PAY_URL ||
       process.env.NULLYSH_PAY_URL ||
@@ -68,4 +75,4 @@ export default nextConfig;
 
 // Integra bindings Cloudflare no `next dev` (quando wrangler/dev.vars existirem)
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-initOpenNextCloudflareForDev();
+if (!neonPreview) initOpenNextCloudflareForDev();

@@ -1,0 +1,35 @@
+name: Neon | Validação de PR
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-pr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  neon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/neon-sandbox/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix tests/neon-sandbox
+      - run: npm test --prefix tests/neon-sandbox
+      - name: Build de homologação
+        run: npx opennextjs-cloudflare build --config wrangler.staging.jsonc
+        env:
+          NULLYSH_NEON_STAGING: "1"

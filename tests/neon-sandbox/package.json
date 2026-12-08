@@ -1,0 +1,15 @@
+{
+  "name": "nullysh-neon-sandbox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env.local server.mjs",
+    "test": "node --test sandbox.test.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-socket": "0.3.2",
+    "better-auth": "1.7.30",
+    "pg": "8.23.1"
+  }
+}
