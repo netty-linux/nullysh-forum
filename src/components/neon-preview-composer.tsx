@@ -68,7 +68,7 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
   }
 
   return (
-    <form className="organic-surface mb-[var(--space-4)] p-[var(--space-4)]" onSubmit={submit} aria-busy={publishing}>
+    <form className={source === "modal" ? "p-[var(--space-4)]" : "organic-surface mb-[var(--space-4)] p-[var(--space-4)]"} onSubmit={submit} aria-busy={publishing}>
       <div className="flex items-start gap-[var(--space-3)]">
         <Avatar name={user?.name ?? firstName} src={user?.avatarUrl} size="md" />
         <div className="grid min-w-0 flex-1 gap-[var(--space-2)]">
