@@ -1,10 +1,12 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { betterAuth } from "better-auth";
 import { Pool } from "pg";
+import { isEmailAllowed } from "@/lib/access-control";
 import { isHostedNeon, isNeonProduction } from "@/lib/neon-preview";
 import { readFeed, readNotifications, readNotificationDestination } from "./feed.mjs";
 
 type HostedNeonEnv = {
+  NEON_PRODUCTION_TEST_EMAILS?: string;
   NEON_PRODUCTION_DB?: { connectionString: string };
   NEON_PRODUCTION_AUTH_SECRET?: string;
   NEON_PRODUCTION_GOOGLE_ID?: string;
@@ -33,15 +35,18 @@ export async function withHostedNeon<T>(action: (runtime: ReturnType<typeof crea
   }
   const canonicalOrigin = new URL(origin).origin;
   if (!canonicalOrigin.startsWith("https://")) throw new Error("Hosted Neon requires HTTPS");
+  const testEmails = new Set(settings.NEON_PRODUCTION_TEST_EMAILS?.split(",").map((email) => email.trim().toLowerCase()));
   const pool = new Pool({ connectionString: database.connectionString, max: 1, connectionTimeoutMillis: 5000 });
   try {
-    return await action(createRuntime(pool, canonicalOrigin, secret, clientId, clientSecret, production));
+    return await action(createRuntime(pool, canonicalOrigin, secret, clientId, clientSecret, production, testEmails));
   } finally {
     await pool.end();
   }
 }
 
-function createRuntime(pool: Pool, origin: string, secret: string, clientId: string, clientSecret: string, production: boolean) {
+function createRuntime(pool: Pool, origin: string, secret: string, clientId: string, clientSecret: string, production: boolean, testEmails: ReadonlySet<string>) {
+  const mayAccess = (user: { email: string; emailVerified: boolean }) =>
+    !production || (user.emailVerified && (isEmailAllowed(user.email) || testEmails.has(user.email.trim().toLowerCase())));
   const auth = betterAuth({
     database: pool,
     baseURL: origin,
@@ -49,11 +54,19 @@ function createRuntime(pool: Pool, origin: string, secret: string, clientId: str
     advanced: { cookiePrefix: production ? "nullysh-forum" : "nullysh-staging", useSecureCookies: true },
     account: { accountLinking: { enabled: false } },
     socialProviders: { google: { clientId, clientSecret } },
+    databaseHooks: { user: { create: { before: async (user) => mayAccess(user) } } },
   });
   async function viewer(headers: Headers) {
     const session = await auth.api.getSession({ headers });
-    if (!session) return null;
+    if (!session || !mayAccess(session.user)) return null;
     await pool.query("INSERT INTO sandbox_feed.profiles (id, role) VALUES ($1, 'member') ON CONFLICT (id) DO NOTHING", [session.user.id]);
+    if (production) {
+      const { rows: [profile] } = await pool.query(
+        "SELECT active FROM sandbox_feed.profiles WHERE id = $1",
+        [session.user.id],
+      );
+      if (!profile?.active) return null;
+    }
     return session.user;
   }
   return { pool, auth, origin, viewer };

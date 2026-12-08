@@ -1,4 +1,4 @@
-import { isNeonPreview } from "@/lib/neon-preview";
+import { isNeonPreview, isNeonProduction } from "@/lib/neon-preview";
 import { PostPublishIsland } from "@/components/ui/post-publish-island";
 import { AppDock } from "@/components/app-dock";
 import { AuthGuard } from "@/components/auth-guard";
@@ -6,8 +6,17 @@ import { ComposeFab } from "@/components/compose-fab";
 import { Logo } from "@/components/logo";
 import { NotificationsCenter } from "@/components/notifications-center";
 import { PageTransition } from "@/components/page-transition";
+import { withHostedNeon } from "@/lib/server/neon/runtime";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  if (isNeonProduction()) {
+    const requestHeaders = await headers();
+    const user = await withHostedNeon(({ viewer }) => viewer(requestHeaders));
+    if (!user) redirect("/login");
+    return children;
+  }
   if (isNeonPreview()) return children;
 
   return (
