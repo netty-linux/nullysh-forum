@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ComposerTool } from "@/components/ui/composer-tool";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import { WarningCircle } from "@phosphor-icons/react";
 
 export type NeonAttachment = { id: string | null; imageUrl?: string; gifUrl?: string };
 
-export function NeonPostAttachments({ disabled, attachment, onChange, onBusyChange }: {
+export function NeonPostAttachments({ disabled, attachment, onChange, onBusyChange, emoji, publish }: {
+  emoji: ReactNode; publish: ReactNode;
   disabled: boolean; attachment: NeonAttachment | null; onChange: (value: NeonAttachment | null) => void; onBusyChange: (busy: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -50,9 +51,12 @@ export function NeonPostAttachments({ disabled, attachment, onChange, onBusyChan
   }
 
   return <section aria-label="Anexos da publicação" className="grid gap-[var(--space-2)]">
-    <div className="flex gap-[var(--space-1)]">
+    <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)] border-t forum-hairline pt-[var(--space-3)]"><div className="flex items-center gap-[var(--space-1)]">
       <ComposerTool glyph="photo" aria-label="Adicionar imagem" disabled={disabled || busy} onClick={() => input.current?.click()} />
+      {emoji}
       <ComposerTool glyph="gif" aria-label="Adicionar GIF" aria-expanded={showGifs} disabled={disabled || busy} onClick={() => { setShowGifs(!showGifs); if (!showGifs) void loadGifs(); }} />
+    </div>
+    {publish}
     </div>
     <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label="Escolher imagem para publicação" onChange={(event) => {
       const file = event.target.files?.[0]; event.target.value = "";

@@ -3,10 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Avatar } from "@/components/ui/avatar";
+import { Camera, Image as ImageIcon } from "@phosphor-icons/react";
+import Link from "next/link";
 import { ImageCropEditor } from "@/components/image-crop-editor";
 
-export function HostedProfileMedia({ avatar, banner }: { avatar: string | null; banner: string | null }) {
+export function HostedProfileMedia({ avatar, banner, name, username, bio, editable }: {
+  avatar: string | null;
+  banner: string | null;
+  name: string;
+  username: string | null;
+  bio: string;
+  editable: boolean;
+}) {
+  const avatarInput = useRef<HTMLInputElement>(null);
+  const bannerInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const pending = useRef(false);
@@ -69,28 +80,48 @@ export function HostedProfileMedia({ avatar, banner }: { avatar: string | null; 
     }
   }
 
-  return <div className="my-[var(--space-5)] space-y-[var(--space-4)]">
-    <h2 className="text-[var(--text-20)] font-semibold">Foto e capa</h2>
-    {(["avatar", "banner"] as const).map((kind) => {
-      const image = kind === "avatar" ? avatar : banner;
-      const label = kind === "avatar" ? "Foto do perfil" : "Capa do perfil";
-      return <section key={kind} className="space-y-[var(--space-2)]">
-        {image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image.startsWith("/") ? image + "?v=" + version : image} alt={label} className="max-h-32 max-w-full rounded-[var(--radius-lg)] object-cover" />
-        )}
-        <Input type="file" label={label} accept="image/jpeg,image/png,image/webp" disabled={!!busy}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) selectImage(kind, file);
-          }} />
-        {image?.startsWith("/") && <Button variant="outline" loading={busy === kind} disabled={!!busy && busy !== kind} onClick={() => void save(kind)}>Remover {kind === "avatar" ? "foto" : "capa"}</Button>}
-      </section>;
-    })}
-    {feedback && <p role="status">{feedback}</p>}
-    {error && <p role="alert">{error}</p>}
+  function currentUrl(url: string | null) {
+    return url?.startsWith("/") && version ? url + "?v=" + version : url;
+  }
+
+  return <section className="organic-surface mt-[var(--space-4)]">
+    <div className="organic-profile-cover relative h-36 overflow-hidden rounded-t-[var(--radius-xl)] bg-[var(--surface-elevated)] sm:h-44">
+      {banner ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={currentUrl(banner) ?? undefined} alt="Capa do perfil" className="h-full w-full object-cover" />
+      ) : <span className="flex h-full items-center justify-center text-[var(--text-13)] text-[var(--text-secondary)]">Sem banner</span>}
+      {editable && <Button type="button" variant="outline" className="absolute right-[var(--space-3)] top-[var(--space-3)]"
+        loading={busy === "banner"} disabled={!!busy} onClick={() => bannerInput.current?.click()}>
+        <ImageIcon size={18} aria-hidden /> Alterar capa
+      </Button>}
+    </div>
+    <header className="relative space-y-[var(--space-2)] px-[var(--space-4)] pb-[var(--space-4)] sm:px-[var(--space-5)]">
+      <div className="relative -mt-[var(--space-6)] inline-flex rounded-[var(--radius-full)] bg-[var(--surface)] p-[var(--space-1)]">
+        <Avatar key={currentUrl(avatar)} name={name} src={currentUrl(avatar)} size="2xl" />
+        {editable && <Button type="button" variant="outline" size="icon" className="absolute bottom-0 right-0"
+          aria-label="Alterar foto do perfil" loading={busy === "avatar"} disabled={!!busy} onClick={() => avatarInput.current?.click()}>
+          <Camera size={18} aria-hidden />
+        </Button>}
+      </div>
+      <h1 className="break-words font-display text-[var(--text-32)] font-semibold">{name}</h1>
+      {username && <p className="text-[var(--text-secondary)]">@{username}</p>}
+      {bio && <p className="whitespace-pre-wrap break-words">{bio}</p>}
+      {editable && <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+        <Link href="/app/settings/conta" className="rounded-[var(--radius-md)] px-[var(--space-2)] py-[var(--space-2)] underline">Editar perfil</Link>
+        {avatar?.startsWith("/") && <Button type="button" variant="ghost" disabled={!!busy} onClick={() => void save("avatar")}>Remover foto</Button>}
+        {banner?.startsWith("/") && <Button type="button" variant="ghost" disabled={!!busy} onClick={() => void save("banner")}>Remover capa</Button>}
+      </div>}
+      {editable && (["avatar", "banner"] as const).map((kind) => <input key={kind} ref={kind === "avatar" ? avatarInput : bannerInput}
+        hidden type="file" aria-label={kind === "avatar" ? "Foto do perfil" : "Capa do perfil"} accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) selectImage(kind, file);
+        }} />)}
+      {feedback && <p role="status" className="text-[var(--text-13)]">{feedback}</p>}
+      {error && <p role="alert" className="text-[var(--text-13)] text-[var(--danger)]">{error}</p>}
+    </header>
     {crop && <ImageCropEditor key={crop.src} open imageSrc={crop.src} kind={crop.kind}
       onCancel={() => setCrop(null)} onConfirm={(dataUrl) => void confirmCrop(dataUrl)} />}
-  </div>;
+  </section>;
 }
