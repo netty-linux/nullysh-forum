@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nullysh-forum-no-r2-staging",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-05-05",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "nodejs_compat_populate_process_env",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "nullysh-forum-no-r2-staging"
+    }
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "NULLYSH_DISABLE_R2": "1"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "NULLYSH_DATA",
+      "id": "7690c2b5ed2448598baa8171e924b65f"
+    }
+  ]
+}

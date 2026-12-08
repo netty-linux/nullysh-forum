@@ -10,6 +10,8 @@ import {
   TELEGRAM_GETFILE_MAX_BYTES,
   TELEGRAM_MAX_BYTES,
 } from "@/lib/videos/limits";
+import { isR2Disabled } from "@/lib/videos/storage-mode";
+import { hasR2S3Credentials } from "@/lib/videos/r2-s3";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -34,12 +36,7 @@ export async function GET() {
   const videos = await listPublicVideos();
   const r2 = !!(await getVideosBucket());
   const kv = !!(await getDataKv());
-  const hasS3 =
-    !!(
-      process.env.R2_ACCOUNT_ID?.trim() &&
-      process.env.R2_ACCESS_KEY_ID?.trim() &&
-      process.env.R2_SECRET_ACCESS_KEY?.trim()
-    );
+  const hasS3 = hasR2S3Credentials();
   // Com R2: não força compressão 18 MB. Sem R2: legado Telegram getFile.
   const compressTargetBytes = r2
     ? COMPRESS_TARGET_BYTES
@@ -52,7 +49,7 @@ export async function GET() {
     botUsername,
     error,
     count: videos.length,
-    maxUploadMb: TELEGRAM_MAX_BYTES / (1024 * 1024),
+    maxUploadMb: (isR2Disabled() ? TELEGRAM_GETFILE_MAX_BYTES : TELEGRAM_MAX_BYTES) / (1024 * 1024),
     maxOriginalMb: MAX_ORIGINAL_BYTES / (1024 * 1024),
     compressTargetMb: compressTargetBytes / (1024 * 1024),
     compressTargetBytes,

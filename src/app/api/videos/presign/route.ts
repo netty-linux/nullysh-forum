@@ -1,3 +1,4 @@
+import { isR2Disabled } from "@/lib/videos/storage-mode";
 import { assertVideoAdmin } from "@/lib/videos/admin-auth";
 import { getVideosBucket } from "@/lib/videos/cloud-bindings";
 import {
@@ -47,6 +48,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { ok: false, error: auth.error },
       { status: auth.status }
+    );
+  }
+
+  if (isR2Disabled()) {
+    return NextResponse.json(
+      { ok: false, error: "Upload direto para R2 desativado. Use o envio via Telegram." },
+      { status: 503 },
     );
   }
 

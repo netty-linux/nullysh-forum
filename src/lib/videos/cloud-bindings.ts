@@ -3,6 +3,8 @@
  * Em `next dev` sem bindings → null → fallback FS.
  */
 
+import { isR2Disabled } from "./storage-mode";
+
 export type VideosR2Bucket = {
   get(
     key: string,
@@ -55,6 +57,7 @@ async function getEnv(): Promise<CloudflareEnv | null> {
 }
 
 export async function getVideosBucket(): Promise<VideosR2Bucket | null> {
+  if (isR2Disabled()) return null;
   const env = await getEnv();
   return env?.VIDEOS_BUCKET ?? null;
 }
