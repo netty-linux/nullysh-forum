@@ -442,3 +442,39 @@ test("bloqueio restringe o feed nos dois sentidos e silêncio preserva links dir
     await close();
   }
 });
+
+test("anexos aprovados pertencem ao autor, seguem bloqueios e não podem ser reaproveitados por outra conta", async () => {
+  const { withViewer } = await import("../../src/lib/server/neon/feed.mjs");
+  const { pool, close } = await openSandbox({ origin });
+  const owner = { id: "media-owner", name: "Autor sintético" };
+  const reader = { id: "media-reader", name: "Leitor sintético" };
+  const imageId = randomUUID();
+  const gifId = randomUUID();
+  const visibleMedia = (actor, id) => withViewer(pool, actor, "SET LOCAL ROLE nullysh_sandbox_reader", async client =>
+    (await client.query("SELECT id FROM sandbox_feed.post_media WHERE id = $1", [id])).rows);
+  try {
+    await pool.query("INSERT INTO sandbox_feed.profiles (id,role) VALUES ($1,'member'),($2,'member')", [owner.id,reader.id]);
+    await pool.query("INSERT INTO sandbox_feed.post_media (id,owner_id,mime,bytes,sha256) VALUES ($1,$2,'image/png',$3,$4)", [imageId,owner.id,Buffer.from("synthetic approved fixture"),"a".repeat(64)]);
+    await pool.query("INSERT INTO sandbox_feed.post_media (id,owner_id,mime,gif_url) VALUES ($1,$2,'catalog/giphy',$3)", [gifId,owner.id,"https://media2.giphy.com/media/synthetic/200w.webp"]);
+    assert.equal((await visibleMedia(owner.id,imageId)).length,1);
+    assert.equal((await visibleMedia(reader.id,imageId)).length,0);
+    assert.equal((await publishPost(pool,reader,{text:"Tentativa alheia",key:randomUUID(),attachmentId:imageId})).status,403);
+    assert.equal((await publishPost(pool,owner,{text:"Não aprovado",key:randomUUID(),attachmentId:randomUUID()})).status,403);
+    const post = await publishPost(pool,owner,{text:"Imagem sintética",key:randomUUID(),attachmentId:imageId});
+    assert.equal(post.status,201);
+    assert.equal((await visibleMedia(reader.id,imageId)).length,1);
+    assert.equal((await readFeed(pool,reader.id)).find(item=>item.id===post.id).imageUrl,"/api/moderation/media/"+imageId);
+    assert.equal((await publishPost(pool,owner,{text:"Reuso",key:randomUUID(),attachmentId:imageId})).status,409);
+    const gif = await publishPost(pool,owner,{text:"",key:randomUUID(),attachmentId:gifId});
+    assert.equal(gif.status,201);
+    assert.equal((await readFeed(pool,reader.id)).find(item=>item.id===gif.id).gifUrl,"https://media2.giphy.com/media/synthetic/200w.webp");
+    await pool.query("INSERT INTO sandbox_feed.privacy_edges(actor_id,target_id,kind) VALUES ($1,$2,'block')",[reader.id,owner.id]);
+    assert.equal((await visibleMedia(reader.id,imageId)).length,0);
+    assert.equal((await readFeed(pool,reader.id)).some(item=>item.id===post.id),false);
+    await pool.query("UPDATE sandbox_feed.profiles SET active=false WHERE id=$1",[owner.id]);
+    assert.equal((await visibleMedia(owner.id,imageId)).length,0);
+    await assert.rejects(pool.query("INSERT INTO sandbox_feed.post_media(id,owner_id,mime) VALUES ($1,$2,'image/png')",[randomUUID(),reader.id]),{code:"23514"});
+    for(let i=0;i<6;i++) assert.equal((await pool.query("SELECT sandbox_feed.consume_media_allowance($1) AS allowed",[reader.id])).rows[0].allowed,true);
+    assert.equal((await pool.query("SELECT sandbox_feed.consume_media_allowance($1) AS allowed",[reader.id])).rows[0].allowed,false);
+  } finally { await close(); }
+});

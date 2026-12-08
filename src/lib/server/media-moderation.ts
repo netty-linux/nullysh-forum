@@ -223,6 +223,7 @@ export type ApprovedMedia = {
   sha256: string;
 };
 export type ApprovalAdapters = {
+  validPrincipalId?: (id: string) => boolean;
   authenticate: (request: Request) => Promise<Principal | null>;
   consumeAllowance: (userId: string) => Promise<boolean>;
   screen: (bytes: Uint8Array, kind: ImageKind) => Promise<Decision>;
@@ -245,7 +246,7 @@ const invalid: Problem = { status: 415, code: "IMAGE_UNSUPPORTED", error: "Use u
 export async function approvePostImage(request: Request, adapters: ApprovalAdapters) {
   try {
     const principal = await adapters.authenticate(request);
-    if (!principal || !UUID.test(principal.id)) {
+    if (!principal || !(adapters.validPrincipalId?.(principal.id) ?? UUID.test(principal.id))) {
       return errorReply({ status: 401, code: "SIGN_IN", error: "Entre na sua conta para publicar imagens." });
     }
     if (!principal.isActive) {

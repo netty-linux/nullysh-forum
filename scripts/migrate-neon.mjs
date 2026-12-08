@@ -43,6 +43,7 @@ try {
   await pool.query(await readFile(new URL("../src/lib/server/neon/feed.sql", import.meta.url), "utf8"));
   await pool.query(await readFile(new URL("../src/lib/server/neon/profile.sql", import.meta.url), "utf8"));
   await pool.query(await readFile(new URL("../src/lib/server/neon/profile-privacy.sql", import.meta.url), "utf8"));
+  await pool.query(await readFile(new URL("../src/lib/server/neon/post-media.sql", import.meta.url), "utf8"));
   console.log(`Neon migrations applied to ${database}.`);
 } finally {
   await pool.end();

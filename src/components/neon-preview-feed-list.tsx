@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { NeonPreviewPostActions, type PreviewPostInteractions } from "@/components/neon-preview-post-actions";
 import { Avatar } from "@/components/ui/avatar";
+import { LazyGif } from "@/components/lazy-gif";
 import { pollNeonSnapshot } from "@/lib/neon-staging-poll";
 import { rankNeonPreviewFeed } from "@/lib/neon-preview-rank";
 import { formatRelative } from "@/lib/utils";
@@ -12,7 +13,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useForumTheme } from "@/components/theme-provider";
 import { Compass, UsersThree, BookmarkSimple } from "@phosphor-icons/react";
 
-export type PreviewFeedPost = PreviewPostInteractions & { entryId: string; createdAt: string; entryCreatedAt: string; title: string; authorName: string; authorId?: string; authorAvatarUrl?: string | null; repostedBy: string | null };
+export type PreviewFeedPost = PreviewPostInteractions & { entryId: string; createdAt: string; entryCreatedAt: string; title: string; authorName: string; authorId?: string; authorAvatarUrl?: string | null; repostedBy: string | null; imageUrl?: string | null; gifUrl?: string | null };
 
 export function NeonPreviewFeedList({
   polling, posts, savedOnly, followingOnly, notificationId, postId, profileName,
@@ -85,6 +86,11 @@ export function NeonPreviewFeedList({
                   <p className="whitespace-pre-wrap break-words text-[var(--text-15)] leading-normal text-[var(--text-primary)]">{post.title}</p>
                 </div>
               </div>
+              {post.imageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={post.imageUrl} alt="Imagem da publicação" loading="lazy" className="mt-[var(--space-3)] max-h-96 w-full rounded-[var(--radius-lg)] object-contain" />
+              )}
+              {post.gifUrl && <LazyGif src={post.gifUrl} alt="GIF da publicação" compact className="mt-[var(--space-3)] rounded-[var(--radius-lg)]" />}
               <NeonPreviewPostActions post={post} />
             </motion.article>
           ))}
