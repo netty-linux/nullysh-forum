@@ -10,6 +10,9 @@ import {
   MAX_UPLOAD_BYTES,
   TELEGRAM_MAX_BYTES,
 } from "@/lib/videos/compress";
+import { TELEGRAM_GETFILE_MAX_BYTES } from "@/lib/videos/limits";
+import { getDataKv } from "@/lib/videos/cloud-bindings";
+import { isR2Disabled } from "@/lib/videos/storage-mode";
 import { saveVideoFile } from "@/lib/videos/media-files";
 import {
   getTelegramConfig,
@@ -64,6 +67,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { ok: false, error: auth.error },
       { status: auth.status }
+    );
+  }
+
+  if (isR2Disabled() && !await getDataKv()) {
+    return NextResponse.json(
+      { ok: false, error: "O catálogo de vídeos está indisponível." },
+      { status: 503 },
     );
   }
 
@@ -193,6 +203,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (isR2Disabled() && finalBytes > TELEGRAM_GETFILE_MAX_BYTES) {
+      return NextResponse.json(
+        { ok: false, error: "Use um vídeo compactado de até 18 MB para permitir a reprodução via Telegram." },
+        { status: 413 },
+      );
+    }
+
     let thumb: { buffer: Buffer; filename: string } | null = null;
     const thumbFile = form.get("thumb");
     if (thumbFile && thumbFile instanceof File && thumbFile.size > 0) {
@@ -219,7 +236,7 @@ export async function POST(req: NextRequest) {
 
     const videoId = uid("vid");
     // Playback: R2 (cloud) ou FS (local). Sem ambos → só Telegram getFile.
-    const storage = await saveVideoFile(videoId, buffer);
+    const storage = isR2Disabled() ? "none" : await saveVideoFile(videoId, buffer);
 
     let tg;
     try {

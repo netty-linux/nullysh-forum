@@ -7,9 +7,11 @@
  */
 
 import { AwsClient } from "aws4fetch";
+import { isR2Disabled } from "./storage-mode";
 
 export function hasR2S3Credentials(): boolean {
   return !!(
+    !isR2Disabled() &&
     process.env.R2_ACCOUNT_ID?.trim() &&
     process.env.R2_ACCESS_KEY_ID?.trim() &&
     process.env.R2_SECRET_ACCESS_KEY?.trim()
@@ -45,6 +47,8 @@ export async function createR2PresignedPut(opts: {
   contentType: string;
   expiresIn?: number;
 }): Promise<string> {
+  if (isR2Disabled()) throw new Error("Upload direto para R2 desativado.");
+
   const accountId = process.env.R2_ACCOUNT_ID?.trim();
   if (!accountId) {
     throw new Error("R2_ACCOUNT_ID ausente.");
