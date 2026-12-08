@@ -22,7 +22,7 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
   const { postId = null, authorId = null } = destination;
   return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
     const { rows } = await client.query(
-      `SELECT post.id, post.title, post.author_name AS "authorName",
+      `SELECT post.id, post.title, post.author_id AS "authorId", post.author_name AS "authorName",
          post.created_at AS "createdAt", entry.published_at AS "entryCreatedAt",
          entry.id AS "entryId", entry.reposted_by AS "repostedBy", bookmark.post_id IS NOT NULL AS saved,
          followed.target_id IS NOT NULL AS "authorFollowed",

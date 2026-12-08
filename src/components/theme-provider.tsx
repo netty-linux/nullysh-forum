@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/lib/auth-store";
 import { forumSettingsFor, useForumSettings } from "@/lib/forum-settings";
+import type { ForumSettings } from "@/lib/forum-settings-model";
 import {
   FORUM_COLOR_SCHEME, FORUM_THEME_KEY, isForumPath, parseForumTheme, resolveForumTheme,
   type ForumTheme, type ForumThemePreference,
@@ -37,11 +38,12 @@ function applyTheme(theme: ForumTheme, forum: boolean) {
   else delete html.dataset.forumTheme;
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children, hostedSettings }: { children: ReactNode; hostedSettings?: ForumSettings }) {
   const pathname = usePathname();
   const forum = isForumPath(pathname);
   const userId = useAuthStore((s) => s.currentUserId);
-  const settings = useForumSettings((s) => forumSettingsFor(s.byAccount, userId));
+  const localSettings = useForumSettings((s) => forumSettingsFor(s.byAccount, userId));
+  const settings = hostedSettings ?? localSettings;
   const reduceMotion = forum && settings.reducedMotion;
   const autoplayGifs = !forum || settings.autoplayGifs;
   const choiceRef = useRef<ForumThemePreference>("dark");

@@ -7,8 +7,12 @@ import { NeonPreviewPostActions, type PreviewPostInteractions } from "@/componen
 import { Avatar } from "@/components/ui/avatar";
 import { pollNeonSnapshot } from "@/lib/neon-staging-poll";
 import { rankNeonPreviewFeed } from "@/lib/neon-preview-rank";
+import { formatRelative } from "@/lib/utils";
+import { motion, useReducedMotion } from "motion/react";
+import { useForumTheme } from "@/components/theme-provider";
+import { Compass, UsersThree, BookmarkSimple } from "@phosphor-icons/react";
 
-export type PreviewFeedPost = PreviewPostInteractions & { entryId: string; createdAt: string; entryCreatedAt: string; title: string; authorName: string; repostedBy: string | null };
+export type PreviewFeedPost = PreviewPostInteractions & { entryId: string; createdAt: string; entryCreatedAt: string; title: string; authorName: string; authorId?: string; authorAvatarUrl?: string | null; repostedBy: string | null };
 
 export function NeonPreviewFeedList({
   polling, posts, savedOnly, followingOnly, notificationId, postId, profileName,
@@ -23,6 +27,8 @@ export function NeonPreviewFeedList({
 }) {
   const [livePosts, setLivePosts] = useState<PreviewFeedPost[] | null>(null);
   const [connectionError, setConnectionError] = useState("");
+  const reduced = useReducedMotion();
+  const { reduceMotion } = useForumTheme();
   useEffect(() => {
     const params = new URLSearchParams();
     if (savedOnly) params.set("view", "saved");
@@ -66,27 +72,28 @@ export function NeonPreviewFeedList({
       {orderedPosts.length ? (
         <div className="grid gap-[var(--space-3)]">
           {orderedPosts.map((post) => (
-            <article key={post.entryId} data-feed-entry={post.entryId} className="organic-surface p-[var(--space-4)]">
+            <motion.article initial={reduced || reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} key={post.entryId} data-feed-entry={post.entryId} className="organic-surface p-[var(--space-4)]">
               {post.repostedBy && (
                 <p className="mb-[var(--space-3)] text-[var(--text-13)] text-[var(--text-secondary)]">
                   {post.repostedBy} repostou
                 </p>
               )}
               <div className="flex items-start gap-[var(--space-3)]">
-                <Avatar name={post.authorName} size="sm" />
+                <Link href={post.authorId ? "/app/u/" + post.authorId : "/app"} aria-label={"Ver perfil de " + post.authorName} className="shrink-0 rounded-full"><Avatar name={post.authorName} src={post.authorAvatarUrl} size="md" /></Link>
                 <div className="grid min-w-0 gap-[var(--space-2)]">
-                  <p className="text-[var(--text-15)] font-semibold text-[var(--text-primary)]">{post.authorName}</p>
+                  <div className="flex flex-wrap items-baseline gap-[var(--space-2)]"><Link href={post.authorId ? "/app/u/" + post.authorId : "/app"} className="text-[var(--text-15)] font-semibold text-[var(--text-primary)] hover:underline">{post.authorName}</Link><time dateTime={post.createdAt} className="text-[var(--text-13)] text-[var(--text-tertiary)]">· {formatRelative(post.createdAt)}</time></div>
                   <p className="whitespace-pre-wrap break-words text-[var(--text-15)] leading-normal text-[var(--text-primary)]">{post.title}</p>
                 </div>
               </div>
               <NeonPreviewPostActions post={post} />
-            </article>
+            </motion.article>
           ))}
         </div>
       ) : (
         <EmptyState
-          icon={<Avatar name="Nullysh Sandbox" size="sm" />}
+          icon={savedOnly ? <BookmarkSimple size={24} /> : followingOnly ? <UsersThree size={24} /> : <Compass size={24} />}
           title={showingPost ? "Publicação indisponível" : profileName ? "Nenhuma publicação disponível neste perfil" : savedOnly ? "Nenhuma publicação salva disponível" : followingOnly ? "Nenhuma publicação das contas que você segue" : "Nenhuma publicação disponível"}
+          description={!showingPost && !profileName ? savedOnly ? "Salve uma publicação para encontrá-la aqui." : followingOnly ? "Encontre pessoas em Explorar para acompanhar suas publicações." : "Compartilhe o que está rolando e comece uma conversa." : undefined}
           action={savedOnly || followingOnly ? <Link href="/app" className="underline">Explorar o feed</Link> : undefined}
         />
       )}

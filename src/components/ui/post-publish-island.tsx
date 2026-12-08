@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { FOCUS_FEED_DRAFT, type DraftSource, latestDraft, usePostIsland } from "@/lib/post-island";
 
 import styles from "./post-publish-island.module.css";
+import type { UserPublic } from "@/lib/types";
 
 const MotionLink = motion.create(Link);
 
@@ -31,8 +32,9 @@ function Thumbnail({ src }: { src?: string | null }) {
   );
 }
 
-export function PostPublishIsland() {
-  const { user } = useAuth();
+export function PostPublishIsland({ hostedUser }: { hostedUser?: UserPublic } = {}) {
+  const { user: localUser } = useAuth();
+  const user = hostedUser ?? localUser;
   const router = useRouter();
   const pathname = usePathname();
   const reduce = useReducedMotion();
