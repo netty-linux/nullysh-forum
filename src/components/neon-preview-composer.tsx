@@ -110,7 +110,7 @@ export function NeonPreviewComposer({ firstName, postLimit, user, textareaRef, s
             <Button type="submit" size="sm" disabled={!canPublish} loading={publishing}>Publicar</Button>
             </div>
           </div>
-          {user && <EmojiPicker open={showEmoji} onClose={() => setShowEmoji(false)} isVip={false} variant="inline"
+          {user && <EmojiPicker open={showEmoji} onClose={() => setShowEmoji(false)} isVip={false} unicodeOnly variant="inline"
             onPickCustom={() => {}} onPickUnicode={(emoji) => {
               const input = field.current;
               const start = input?.selectionStart ?? text.length;
