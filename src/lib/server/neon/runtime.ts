@@ -4,6 +4,8 @@ import { Pool } from "pg";
 import { isEmailAllowed } from "@/lib/access-control";
 import { isHostedNeon, isNeonProduction } from "@/lib/neon-preview";
 import { filterHidden, readPrivacy } from "./profile-privacy";
+import { readOwnProfile, readPublicProfiles } from "./profile";
+import { hostedMediaUrl } from "./profile-media";
 import { readFeed, readNotifications, readNotificationDestination } from "./feed.mjs";
 
 type HostedNeonEnv = {
@@ -84,11 +86,16 @@ export async function readHostedNeonFeed(headers: Headers, params: URLSearchPara
     if (id !== null && !destination) return { status: 404 } as const;
     const visiblePosts = await readFeed(pool, user.id, params.get("view") === "saved", params.get("view") === "following", destination ?? (postId ? { postId } : undefined));
     if ((destination?.postId || postId) && !visiblePosts.length) return { status: 404 } as const;
-    const posts = id || postId || params.get("view") === "saved" ? visiblePosts : filterHidden(visiblePosts, (await readPrivacy(pool, user.id)).words);
+    const filteredPosts = id || postId || params.get("view") === "saved" ? visiblePosts : filterHidden(visiblePosts, (await readPrivacy(pool, user.id)).words);
+    const profiles = await readPublicProfiles(pool, user.id);
+    const posts = filteredPosts.map((post: { authorId: string }) => {
+      const profile = profiles.find((profile) => profile.id === post.authorId);
+      return { ...post, ...(profile ? { authorName: profile.name, authorAvatarUrl: profile.has_avatar ? hostedMediaUrl(profile.id, "avatar") : profile.image } : {}) };
+    });
     const { rows: [{ limit }] } = await pool.query("SELECT sandbox_feed.post_limit($1) AS limit", [user.id]);
     return {
       status: 200,
-      feed: { posts, firstName: user.name.trim().split(/\s+/)[0] || "membro", postLimit: limit ?? 0, profileName: destination?.profileName, ...await readNotifications(pool, user.id) },
+      feed: { posts, user: await readOwnProfile(pool, user), firstName: user.name.trim().split(/\s+/)[0] || "membro", postLimit: limit ?? 0, profileName: destination?.profileName, ...await readNotifications(pool, user.id) },
     } as const;
   });
 }

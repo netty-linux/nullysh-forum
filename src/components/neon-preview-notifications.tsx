@@ -29,7 +29,7 @@ const messages = {
   comment: "comentou na sua publicação.",
 };
 
-export function NeonPreviewNotifications({ polling, notifications, unreadCount: initialUnreadCount }: { polling: boolean; notifications: PreviewNotification[]; unreadCount: number }) {
+export function NeonPreviewNotifications({ polling, notifications, unreadCount: initialUnreadCount, compact = false }: { polling: boolean; notifications: PreviewNotification[]; unreadCount: number; compact?: boolean }) {
   const router = useRouter();
   const locked = useRef(false);
   const [sending, setSending] = useState<"read-all" | "clear" | null>(null);
@@ -126,7 +126,7 @@ export function NeonPreviewNotifications({ polling, notifications, unreadCount: 
         className="flex min-h-10 cursor-pointer list-none items-center gap-[var(--space-2)] rounded-full px-[var(--space-3)] text-[var(--text-14)] hover:bg-[var(--surface)] active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] [&::-webkit-details-marker]:hidden"
       >
         <Bell size={18} aria-hidden />
-        <span>Notificações</span>
+        <span className={compact ? "sr-only" : undefined}>Notificações</span>
         {unreadCount > 0 && <span aria-hidden className="rounded-full bg-[var(--accent)] px-[var(--space-2)] text-[var(--text-13)] text-[var(--accent-fg)]">{unreadCount}</span>}
       </summary>
       <div className="absolute right-[var(--space-5)] z-20 mt-[var(--space-2)] max-h-96 w-72 max-w-[calc(100vw-var(--space-8))] overflow-auto rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-[var(--space-3)] shadow-[var(--shadow-md)]">

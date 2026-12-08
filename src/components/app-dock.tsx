@@ -6,10 +6,11 @@ import { useForumTheme } from "@/components/theme-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { useAuthStore } from "@/lib/auth-store";
 import { FORUM_FEATURES } from "@/lib/forum-features";
+import type { UserPublic } from "@/lib/types";
 import { LOCAL_DEV_MODE } from "@/lib/supabase/config";
 import { useVerificationStore } from "@/lib/verification-store";
 import { ArrowSquareOut, ArrowsLeftRight, BookmarkSimple, CaretDown, CaretUp, ChatsCircle, GearSix, House, MagnifyingGlass, Moon, Plus, ShieldCheck, SignOut, Sun, UserCircle } from "@phosphor-icons/react";
-import { AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
+import { AnimatePresence, motion, useIsPresent, useMotionValue, type MotionValue } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -88,16 +89,18 @@ function DockPanel({ children, minimized, wave, reduced }: {
   );
 }
 
-export function AppDock() {
+export function AppDock({ hostedUser }: { hostedUser?: UserPublic } = {}) {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user: localUser } = useAuth();
+  const user = hostedUser ?? localUser;
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const { theme, toggle, reduceMotion } = useForumTheme();
   const logout = useAuthStore((state) => state.logout);
   const requests = useVerificationStore((state) => state.requests);
   const pending = requests.filter((request) => request.status === "pending").length;
-  const systemReduced = useReducedMotion();
   const motionOverride = useSyncExternalStore(subscribePreference, motionPreference, () => null);
-  const motionEnabled = !reduceMotion && (motionOverride === null ? !systemReduced : motionOverride === "on");
+  const motionEnabled = !reduceMotion && motionOverride !== "off";
   const wave = useMotionValue(1);
   const minimized = useSyncExternalStore(subscribePreference, getPreference, () => false);
   const [accountPath, setAccountPath] = useState<string | null>(null);
@@ -152,6 +155,7 @@ export function AppDock() {
   ];
   const themeLabel = theme === "light" ? "Ativar tema escuro" : "Ativar tema claro";
   const activeRoute = (href: string) => pathname === href || (href !== "/app" && pathname.startsWith(href + "/"));
+  const profileActive = activeRoute("/app/profile") || Boolean(hostedUser && pathname === "/app/u/" + hostedUser.id);
 
   return (
     <div className={styles.anchor} id={dockId} data-forum-dock data-dock-menu-open={accountOpen || undefined} data-dock-motion={motionEnabled ? "on" : "off"} data-state={minimized ? "minimized" : "expanded"}>
@@ -187,9 +191,9 @@ export function AppDock() {
                   <Plus size={25} weight="bold" aria-hidden />
                 </button>
               </DockItem>
-              <DockItem label="Perfil" active={activeRoute("/app/profile")}>
-                <Link href="/app/profile" prefetch={false} aria-label="Perfil" aria-current={activeRoute("/app/profile") ? "page" : undefined} className={styles.control}>
-                  <UserCircle size={24} weight={activeRoute("/app/profile") ? "fill" : "regular"} aria-hidden />
+              <DockItem label="Perfil" active={profileActive}>
+                <Link href="/app/profile" prefetch={false} aria-label="Perfil" aria-current={profileActive ? "page" : undefined} className={styles.control}>
+                  <UserCircle size={24} weight={profileActive ? "fill" : "regular"} aria-hidden />
                 </Link>
               </DockItem>
               <DockDivider className={styles.divider} />
@@ -226,7 +230,7 @@ export function AppDock() {
                             <UserCircle size={17} aria-hidden />
                             <span>Meu perfil público</span>
                           </Link>
-                          {user.role === "admin" && (
+                          {!hostedUser && user.role === "admin" && (
                             LOCAL_DEV_MODE ? (
                               <Link href="/app/admin" onClick={() => setAccountPath(null)}>
                                 <ShieldCheck size={17} aria-hidden />
@@ -240,7 +244,7 @@ export function AppDock() {
                               </a>
                             )
                           )}
-                          {LOCAL_DEV_MODE && (
+                          {!hostedUser && LOCAL_DEV_MODE && (
                             <Link href="/login" onClick={() => setAccountPath(null)}>
                               <ArrowsLeftRight size={16} aria-hidden />
                               <span>Trocar perfil de teste</span>
@@ -252,9 +256,20 @@ export function AppDock() {
                             <span className={styles.motionSwitch} aria-hidden />
                             <span>{reduceMotion ? "Movimento reduzido" : "Animar dock"}</span>
                           </button>
-                          <button type="button" className={styles.accountExit} onClick={() => { logout(); window.location.href = "/"; }}>
-                            <SignOut size={16} aria-hidden /> Sair
+                          <button type="button" className={styles.accountExit} disabled={signingOut} onClick={async () => {
+                            if (signingOut) return;
+                            setSigningOut(true); setSignOutError("");
+                            try {
+                              if (hostedUser) {
+                                const response = await fetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+                                if (!response.ok) throw new Error();
+                              } else await logout();
+                              window.location.assign("/login");
+                            } catch { setSignOutError("Não foi possível sair. Tente novamente."); setSigningOut(false); }
+                          }}>
+                            <SignOut size={16} aria-hidden /> {signingOut ? "Saindo…" : "Sair"}
                           </button>
+                          {signOutError && <p role="alert">{signOutError}</p>}
                         </div>
                       </AccountPanel>
                     )}

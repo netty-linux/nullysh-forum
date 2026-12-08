@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useForumTheme } from "@/components/theme-provider";
 import {
   exploreLanguageLabels, forumSettingsFor, notificationCategoryLabels, useForumSettings,
@@ -13,6 +14,7 @@ import styles from "./settings-preferences-panel.module.css";
 type Props = { user: UserPublic; hostedSettings?: ForumSettings };
 
 function usePreferences(userId: string, hostedSettings?: ForumSettings) {
+  const router = useRouter();
   const local = useForumSettings((state) => forumSettingsFor(state.byAccount, userId));
   const updateLocal = useForumSettings((state) => state.update);
   const [remote, setRemote] = useState(hostedSettings);
@@ -34,6 +36,7 @@ function usePreferences(userId: string, hostedSettings?: ForumSettings) {
       if (!response.ok) throw new Error("Preferences update failed");
       const result: { settings: ForumSettings } = await response.json();
       setRemote(result.settings);
+      router.refresh();
     } catch {
       setError("Não foi possível salvar as preferências. Tente novamente.");
     } finally {

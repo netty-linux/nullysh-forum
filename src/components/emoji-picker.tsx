@@ -49,6 +49,7 @@ const UNICODE_GROUPS: { label: string; emojis: string[] }[] = [
 type Tab = "emoji" | "custom";
 
 type Props = {
+  unicodeOnly?: boolean;
   open: boolean;
   onClose: () => void;
   onPickUnicode: (emoji: string) => void;
@@ -67,6 +68,7 @@ type Props = {
 };
 
 export function EmojiPicker({
+  unicodeOnly = false,
   open,
   onClose,
   onPickUnicode,
@@ -210,7 +212,7 @@ export function EmojiPicker({
             Emoji
           </span>
         </button>
-        <button
+        {!unicodeOnly && <button
           type="button"
           onClick={() => setTab("custom")}
           className={cn(
@@ -227,7 +229,7 @@ export function EmojiPicker({
               <CrownSimple size={11} weight="fill" className="text-amber-300" />
             )}
           </span>
-        </button>
+        </button>}
         <button
           type="button"
           onClick={onClose}

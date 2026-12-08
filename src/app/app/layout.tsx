@@ -9,13 +9,20 @@ import { PageTransition } from "@/components/page-transition";
 import { withHostedNeon } from "@/lib/server/neon/runtime";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { HostedForumShell } from "@/components/hosted-forum-shell";
+import { readOwnPreferences, readOwnProfile } from "@/lib/server/neon/profile";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   if (isHostedNeon()) {
     const requestHeaders = await headers();
-    const user = await withHostedNeon(({ viewer }) => viewer(requestHeaders));
-    if (!user) redirect("/login");
-    return children;
+    const data = await withHostedNeon(async ({ pool, viewer }) => {
+      const account = await viewer(requestHeaders);
+      if (!account) redirect("/login");
+      const [user, settings] = await Promise.all([readOwnProfile(pool, account), readOwnPreferences(pool, account.id)]);
+      const { rows: [profile] } = await pool.query("SELECT sandbox_feed.post_limit($1) AS limit", [account.id]);
+      return { user, settings, postLimit: profile.limit as number };
+    });
+    return <HostedForumShell {...data}>{children}</HostedForumShell>;
   }
   if (isNeonPreview()) return children;
 

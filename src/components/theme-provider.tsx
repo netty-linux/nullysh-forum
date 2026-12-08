@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
-import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuthStore } from "@/lib/auth-store";
 import { forumSettingsFor, useForumSettings } from "@/lib/forum-settings";
+import type { ForumSettings } from "@/lib/forum-settings-model";
 import {
   FORUM_COLOR_SCHEME, FORUM_THEME_KEY, isForumPath, parseForumTheme, resolveForumTheme,
   type ForumTheme, type ForumThemePreference,
@@ -37,12 +38,21 @@ function applyTheme(theme: ForumTheme, forum: boolean) {
   else delete html.dataset.forumTheme;
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+function subscribeReducedMotion(update: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+const reducedMotionSnapshot = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function ThemeProvider({ children, hostedSettings }: { children: ReactNode; hostedSettings?: ForumSettings }) {
   const pathname = usePathname();
   const forum = isForumPath(pathname);
   const userId = useAuthStore((s) => s.currentUserId);
-  const settings = useForumSettings((s) => forumSettingsFor(s.byAccount, userId));
-  const reduceMotion = forum && settings.reducedMotion;
+  const localSettings = useForumSettings((s) => forumSettingsFor(s.byAccount, userId));
+  const settings = hostedSettings ?? localSettings;
+  const systemReducedMotion = useSyncExternalStore(subscribeReducedMotion, reducedMotionSnapshot, () => false);
+  const reduceMotion = forum && (settings.reducedMotion || systemReducedMotion);
   const autoplayGifs = !forum || settings.autoplayGifs;
   const choiceRef = useRef<ForumThemePreference>("dark");
   const [preference, setChoice] = useState<ForumThemePreference>("dark");
@@ -74,9 +84,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [forum]);
 
   useLayoutEffect(() => {
+    if (!hostedSettings && document.querySelector("[data-hosted-forum]")) return;
     document.documentElement.toggleAttribute("data-forum-reduced-motion", reduceMotion);
     return () => document.documentElement.removeAttribute("data-forum-reduced-motion");
-  }, [reduceMotion]);
+  }, [reduceMotion, hostedSettings]);
 
   function setPreference(next: ForumThemePreference) {
     choiceRef.current = next;
@@ -90,7 +101,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   function toggle() { setPreference(theme === "light" ? "dark" : "light"); }
 
   return <ThemeContext.Provider value={{ theme, preference, setPreference, toggle, reduceMotion, autoplayGifs }}>
-    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>{children}</MotionConfig>
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>{children}</MotionConfig>
   </ThemeContext.Provider>;
 }
 
