@@ -1,5 +1,6 @@
 "use client";
 
+import { feedTabsLayout, feedTabControl } from "@/lib/feed-tab-styles";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -18,7 +19,6 @@ import { hiddenWordsFor, makeHiddenWordsMatcher, useHiddenWords } from "@/lib/hi
 import { useRemoteFeed } from "@/lib/remote-feed-store";
 import { useSocialStore } from "@/lib/social-store";
 
-const control = "inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-4 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)] disabled:cursor-wait disabled:opacity-50";
 const currentView = new Map<string, { selected: FeedView; preference: FeedView }>();
 const tabs = [
   { id: "for-you", label: "Para você" },
@@ -116,12 +116,12 @@ function FeedViews({ userId, interests, canReadVip, focusPostId, focusCommentId,
   }
   return (
     <section aria-label="Postagens do feed">
-      <div className="mb-3 flex items-center gap-2" role="group" aria-label="Escolher feed">
+      <div className={feedTabsLayout} role="group" aria-label="Escolher feed">
         {tabs.map((tab) => (
           <button
             type="button"
             key={tab.id}
-            className={`${control} aria-pressed:border-transparent aria-pressed:bg-[var(--text-primary)] aria-pressed:text-[var(--surface)]`}
+            className={`${feedTabControl} aria-pressed:border-transparent aria-pressed:bg-[var(--text-primary)] aria-pressed:text-[var(--surface)]`}
             onClick={() => choose(tab.id)}
             aria-pressed={view === tab.id}
           >

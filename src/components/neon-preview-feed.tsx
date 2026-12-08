@@ -1,3 +1,4 @@
+import { feedTabsLayout, feedTabControl } from "@/lib/feed-tab-styles";
 import { EmptyState } from "@/components/empty-state";
 import { Logo } from "@/components/logo";
 import { NeonPreviewComposer } from "@/components/neon-preview-composer";
@@ -60,9 +61,9 @@ export async function NeonPreviewFeed({ savedOnly = false, followingOnly = false
         </p>
       </div>
       {!savedOnly && !showingDestination && <div className="hidden md:block"><NeonPreviewComposer firstName={firstName} postLimit={postLimit} user={data.user} /></div>}
-      {!savedOnly && !showingDestination && <nav aria-label="Escolher feed" className="mb-[var(--space-3)] flex items-center gap-[var(--space-2)]">
+      {!savedOnly && !showingDestination && <nav aria-label="Escolher feed" className={feedTabsLayout}>
         {[{ href: "/app?view=all", label: "Para você", active: !followingOnly }, { href: "/app?view=following", label: "Seguindo", active: followingOnly }].map(({ href, label, active }) => <Link key={href} href={href} scroll={false} aria-current={active ? "page" : undefined}
-          className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-[var(--space-4)] text-[var(--text-14)] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] aria-[current=page]:border-transparent aria-[current=page]:bg-[var(--text-primary)] aria-[current=page]:text-[var(--surface)]">{label}</Link>)}
+          className={feedTabControl + " aria-[current=page]:border-transparent aria-[current=page]:bg-[var(--text-primary)] aria-[current=page]:text-[var(--surface)]"}>{label}</Link>)}
       </nav>}
       <NeonPreviewFeedList key={notificationId ?? postId ?? (savedOnly ? "saved" : followingOnly ? "following" : "all")} polling posts={posts} savedOnly={savedOnly} followingOnly={followingOnly} notificationId={notificationId} postId={postId} profileName={profileName} />
     </main>
