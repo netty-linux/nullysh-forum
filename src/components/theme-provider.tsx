@@ -76,9 +76,10 @@ export function ThemeProvider({ children, hostedSettings }: { children: ReactNod
   }, [forum]);
 
   useLayoutEffect(() => {
+    if (!hostedSettings && document.querySelector("[data-hosted-forum]")) return;
     document.documentElement.toggleAttribute("data-forum-reduced-motion", reduceMotion);
     return () => document.documentElement.removeAttribute("data-forum-reduced-motion");
-  }, [reduceMotion]);
+  }, [reduceMotion, hostedSettings]);
 
   function setPreference(next: ForumThemePreference) {
     choiceRef.current = next;
