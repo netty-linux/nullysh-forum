@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 const sizeMap = {
   sm: "h-8 w-8 text-[11px]",
@@ -38,11 +38,18 @@ export function Avatar({
   })();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const inspectImage = useCallback((image: HTMLImageElement | null) => {
+    // SSR images can finish loading before React attaches the load handler.
+    if (!image?.complete) return;
+    if (image.naturalWidth > 0) setLoaded(true);
+    else setFailed(true);
+  }, []);
 
   if (src && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        ref={inspectImage}
         src={src}
         alt={name}
         width={40}
