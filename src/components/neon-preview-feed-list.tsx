@@ -16,7 +16,7 @@ import { Compass, UsersThree, BookmarkSimple } from "@phosphor-icons/react";
 export type PreviewFeedPost = PreviewPostInteractions & { entryId: string; createdAt: string; entryCreatedAt: string; title: string; authorName: string; authorId?: string; authorAvatarUrl?: string | null; repostedBy: string | null; imageUrl?: string | null; gifUrl?: string | null };
 
 export function NeonPreviewFeedList({
-  polling, posts, savedOnly, followingOnly, notificationId, postId, profileName,
+  polling, posts, savedOnly, followingOnly, notificationId, postId, profileName, profileTimeline = false,
 }: {
   polling: boolean;
   posts: PreviewFeedPost[];
@@ -25,12 +25,14 @@ export function NeonPreviewFeedList({
   notificationId?: string;
   postId?: string;
   profileName?: string;
+  profileTimeline?: boolean;
 }) {
   const [livePosts, setLivePosts] = useState<PreviewFeedPost[] | null>(null);
   const [connectionError, setConnectionError] = useState("");
   const reduced = useReducedMotion();
   const { reduceMotion } = useForumTheme();
   useEffect(() => {
+    if (profileTimeline) return;
     const params = new URLSearchParams();
     if (savedOnly) params.set("view", "saved");
     if (followingOnly) params.set("view", "following");
@@ -61,11 +63,11 @@ export function NeonPreviewFeedList({
       setConnectionError("Sua sessão terminou. Entre novamente para ver o feed.");
     });
     return () => stream.close();
-  }, [polling, savedOnly, followingOnly, notificationId, postId]);
+  }, [polling, savedOnly, followingOnly, notificationId, postId, profileTimeline]);
 
   const showingPost = (notificationId !== undefined || postId !== undefined) && profileName === undefined;
   const currentPosts = livePosts ?? posts;
-  const orderedPosts = savedOnly || followingOnly || notificationId !== undefined || postId !== undefined ? currentPosts : rankNeonPreviewFeed(currentPosts);
+  const orderedPosts = profileTimeline || savedOnly || followingOnly || notificationId !== undefined || postId !== undefined ? currentPosts : rankNeonPreviewFeed(currentPosts);
 
   if (connectionError) return <p role="status" className="text-[var(--text-14)] text-[var(--text-secondary)]">{connectionError}</p>;
   return (

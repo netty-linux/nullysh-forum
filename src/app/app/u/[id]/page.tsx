@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { HostedProfileMedia } from "@/components/hosted-profile-media";
+import { NeonPreviewFeedList, type PreviewFeedPost } from "@/components/neon-preview-feed-list";
 import { isHostedNeon } from "@/lib/neon-preview";
 import { hostedMediaUrl } from "@/lib/server/neon/profile-media";
 import { readPublicProfiles } from "@/lib/server/neon/profile";
@@ -19,23 +20,28 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
     if (!account) redirect("/login");
     const [profile] = await readPublicProfiles(pool, account.id, id);
     if (!profile) notFound();
-    const posts: { id: string; title: string; gifUrl?: string | null; imageUrl?: string | null }[] =
-      await readFeed(pool, account.id, false, false, { authorId: id });
+    const avatar = profile.has_avatar ? hostedMediaUrl(profile.id, "avatar") : profile.image;
+    const rows: (Omit<PreviewFeedPost, "createdAt" | "entryCreatedAt"> & {
+      createdAt: Date;
+      entryCreatedAt: Date;
+    })[] = await readFeed(pool, account.id, false, false, { authorId: id });
+    const posts = rows.map((post) => ({
+      ...post,
+      authorName: profile.name,
+      authorAvatarUrl: avatar,
+      createdAt: post.createdAt.toISOString(),
+      entryCreatedAt: post.entryCreatedAt.toISOString(),
+    }));
     return <main className="app-page mx-auto max-w-[var(--feed-max)] px-[var(--space-4)] py-[var(--space-6)]">
       <Link href="/app/populares" className="underline">Voltar para Explorar</Link>
       <HostedProfileMedia name={profile.name} username={profile.username} bio={profile.bio} editable={id === account.id}
-        avatar={profile.has_avatar ? hostedMediaUrl(profile.id, "avatar") : profile.image}
+        avatar={avatar}
         banner={profile.has_banner ? hostedMediaUrl(profile.id, "banner") : null} />
-      <h2 className="text-[var(--text-20)] font-semibold">Publicações</h2>
-      {posts.length === 0 ? <p className="text-[var(--text-secondary)]">Nenhuma publicação disponível.</p> : (
-        <ul className="my-[var(--space-3)]">
-          {posts.map((post) => <li key={post.id} className="border-b py-[var(--space-3)]">
-            <Link href={"/app?post=" + encodeURIComponent(post.id)} className="break-words hover:underline">
-              {post.title || (post.gifUrl ? "Publicação com GIF" : post.imageUrl ? "Publicação com imagem" : "Abrir publicação")}
-            </Link>
-          </li>)}
-        </ul>
-      )}
+      <section className="mt-[var(--space-5)] space-y-[var(--space-3)]" aria-labelledby="profile-publications">
+        <h2 id="profile-publications" className="font-display text-[var(--text-20)] font-semibold">Publicações</h2>
+        <NeonPreviewFeedList key={id} posts={posts} polling={false} savedOnly={false} followingOnly={false}
+          profileTimeline profileName={profile.name} />
+      </section>
     </main>;
   });
 }
