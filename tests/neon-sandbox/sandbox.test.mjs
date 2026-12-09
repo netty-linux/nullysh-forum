@@ -468,9 +468,16 @@ test("anexos aprovados pertencem ao autor, seguem bloqueios e não podem ser rea
     const gif = await publishPost(pool,owner,{text:"",key:randomUUID(),attachmentId:gifId});
     assert.equal(gif.status,201);
     assert.equal((await readFeed(pool,reader.id)).find(item=>item.id===gif.id).gifUrl,"https://media2.giphy.com/media/synthetic/200w.webp");
+    const otherPost = await publishPost(pool, reader, { text: "Outra conta", key: randomUUID() });
+    assert.equal(otherPost.status, 201);
+    const authorTimeline = await readFeed(pool, reader.id, false, false, { authorId: owner.id });
+    assert.deepEqual(new Set(authorTimeline.map(item => item.id)), new Set([post.id, gif.id]));
+    assert.ok(authorTimeline.every(item => item.authorId === owner.id && item.createdAt instanceof Date));
+    assert.equal(authorTimeline.find(item => item.id === gif.id)?.gifUrl, "https://media2.giphy.com/media/synthetic/200w.webp");
     await pool.query("INSERT INTO sandbox_feed.privacy_edges(actor_id,target_id,kind) VALUES ($1,$2,'block')",[reader.id,owner.id]);
     assert.equal((await visibleMedia(reader.id,imageId)).length,0);
     assert.equal((await readFeed(pool,reader.id)).some(item=>item.id===post.id),false);
+    assert.deepEqual(await readFeed(pool, reader.id, false, false, { authorId: owner.id }), []);
     await pool.query("UPDATE sandbox_feed.profiles SET active=false WHERE id=$1",[owner.id]);
     assert.equal((await visibleMedia(owner.id,imageId)).length,0);
     for(let i=0;i<6;i++) assert.equal((await pool.query("SELECT sandbox_feed.consume_media_allowance($1) AS allowed",[reader.id])).rows[0].allowed,true);
