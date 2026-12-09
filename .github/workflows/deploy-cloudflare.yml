@@ -1,13 +1,19 @@
 name: Deploy Cloudflare Worker
 
-# Build no Linux (OpenNext não é estável no Windows) e publica no Worker.
+# A candidata é validada em homologação antes de iniciar o deploy de produção.
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nullysh-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -21,27 +27,26 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Check Cloudflare Token
-        id: check_token
+      - name: Check Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]; then
-            echo "::warning title=Cloudflare Token Missing::CLOUDFLARE_API_TOKEN secret is not set in GitHub Repository Secrets. Skipping CI deploy step."
-            echo "has_token=false" >> $GITHUB_OUTPUT
-          else
-            echo "has_token=true" >> $GITHUB_OUTPUT
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Configure the production Cloudflare credentials before deploying."
+            exit 1
           fi
 
       - name: Build OpenNext
-        if: steps.check_token.outputs.has_token == 'true'
-        run: npx opennextjs-cloudflare build
+        run: npx opennextjs-cloudflare build --config wrangler.jsonc
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NULLYSH_NEON_STAGING: "0"
+          NULLYSH_NEON_PRODUCTION: "1"
 
       - name: Deploy Worker
-        if: steps.check_token.outputs.has_token == 'true'
-        run: npx wrangler deploy
+        run: npx wrangler deploy --config wrangler.jsonc --keep-vars
         env:
+          OPEN_NEXT_DEPLOY: "true"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
