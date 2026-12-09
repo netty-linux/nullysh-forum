@@ -1,0 +1,2 @@
+export const feedTabsLayout = "mb-[var(--space-3)] flex flex-wrap items-center gap-[var(--space-2)]";
+export const feedTabControl = "inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-[var(--space-4)] text-[var(--text-14)] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface)] active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]";

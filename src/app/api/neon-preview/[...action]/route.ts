@@ -6,6 +6,7 @@ import { updateOwnPreferences, updateOwnProfile } from "@/lib/server/neon/profil
 
 import { mediaKind, readProfileMedia, writeProfileMedia } from "@/lib/server/neon/profile-media";
 import { readPrivacy, updatePrivacy } from "@/lib/server/neon/profile-privacy";
+import { approveHostedGif } from "@/lib/server/neon/post-media";
 
 type Context = { params: Promise<{ action: string[] }> };
 
@@ -107,10 +108,11 @@ export async function POST(request: Request, { params }: Context) {
       const updated = await markNotificationsRead(pool, user.id, notification[1]);
       return json({}, updated ? 200 : 404);
     }
-    if (route !== "posts" && !interaction) return json({}, 404);
+    if (route !== "posts" && route !== "post-gifs" && !interaction) return json({}, 404);
     if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return json({}, 415);
     const body = await readBody(request);
     if (!body) return json({ error: "Publicação inválida." }, 400);
+    if (route === "post-gifs") return approveHostedGif(pool, user.id, body);
     const { status, ...result } = interaction
       ? await interactWithPost(pool, user, interaction[1], interaction[2], body)
       : await publishPost(pool, user, body);

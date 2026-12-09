@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-async function withViewer(pool, viewer, role, run) {
+export async function withViewer(pool, viewer, role, run) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -23,6 +23,8 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
   return withViewer(pool, viewer, "SET LOCAL ROLE nullysh_sandbox_reader", async (client) => {
     const { rows } = await client.query(
       `SELECT post.id, post.title, post.author_id AS "authorId", post.author_name AS "authorName",
+         CASE WHEN media.mime <> 'catalog/giphy' THEN '/api/moderation/media/' || media.id END AS "imageUrl",
+         CASE WHEN media.mime = 'catalog/giphy' THEN media.gif_url END AS "gifUrl",
          post.created_at AS "createdAt", entry.published_at AS "entryCreatedAt",
          entry.id AS "entryId", entry.reposted_by AS "repostedBy", bookmark.post_id IS NOT NULL AS saved,
          followed.target_id IS NOT NULL AS "authorFollowed",
@@ -41,6 +43,7 @@ export async function readFeed(pool, viewer, savedOnly = false, followingOnly = 
            ) AS item
          ), '[]'::json) AS comments
        FROM sandbox_feed.posts AS post
+       LEFT JOIN sandbox_feed.post_media AS media ON media.id = post.attachment_id
        LEFT JOIN sandbox_feed.saved_posts AS bookmark ON bookmark.post_id = post.id AND bookmark.actor_id = $1
        LEFT JOIN sandbox_feed.follows AS followed ON followed.actor_id = $1 AND followed.target_id = post.author_id
        CROSS JOIN LATERAL (
@@ -144,15 +147,15 @@ export async function clearNotificationHistory(pool, viewer) {
 
 const submissionKey = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function publishPost(pool, viewer, { text, key }) {
+export async function publishPost(pool, viewer, { text, key, attachmentId = null }) {
   if (typeof text !== "string" || typeof key !== "string" ||
-      !submissionKey.test(key)) {
+      !submissionKey.test(key) || (attachmentId !== null && (typeof attachmentId !== "string" || !submissionKey.test(attachmentId)))) {
     return { status: 400, error: "Publicação inválida." };
   }
 
   const content = text.trim();
   const length = Array.from(content).length;
-  if (!length || length > 1000 || content.includes("\0")) {
+  if ((!length && !attachmentId) || length > 1000 || content.includes("\0")) {
     return { status: 400, error: "Escreva uma publicação de até 1.000 caracteres." };
   }
 
@@ -163,14 +166,19 @@ export async function publishPost(pool, viewer, { text, key }) {
       if (!limit) return { status: 403, error: "Sua conta não pode publicar." };
       if (length > limit) return { status: 400, error: `Use até ${limit} caracteres.` };
 
-      await client.query(
-        "INSERT INTO sandbox_feed.posts (id, author_id, title, author_name) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
-        [id, viewer.id, content, viewer.name.trim().slice(0, 80) || "Membro"],
+      const inserted = await client.query(
+        "INSERT INTO sandbox_feed.posts (id, author_id, title, author_name, attachment_id) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
+        [id, viewer.id, content, viewer.name.trim().slice(0, 80) || "Membro", attachmentId],
       );
+      if (!inserted.rowCount) {
+        const { rows: [{ visible }] } = await client.query("SELECT sandbox_feed.can_access_post($1) AS visible", [id]);
+        if (!visible) return { status: 409, error: "Esse anexo já foi publicado. Remova-o e escolha novamente." };
+      }
       return { status: 201, id };
     });
   } catch (error) {
     if (error.code === "42501") return { status: 403, error: "Sua conta não pode publicar." };
+    if (error.code === "23505") return { status: 409, error: "Esse anexo já foi publicado. Remova-o e escolha novamente." };
     throw error;
   }
 }

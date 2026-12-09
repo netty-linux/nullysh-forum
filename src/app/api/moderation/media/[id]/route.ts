@@ -1,10 +1,13 @@
 import type { NextRequest } from "next/server";
+import { isHostedNeon } from "@/lib/neon-preview";
+import { readHostedImage } from "@/lib/server/neon/post-media";
 import { mediaResponseHeaders, readApprovedPostImage } from "@/lib/server/media-moderation";
 import { authenticateMediaRequest, getMediaStorageAdmin } from "@/lib/server/media-moderation-adapters";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (isHostedNeon()) return readHostedImage(request, (await params).id);
   const admin = getMediaStorageAdmin();
   if (!admin) return new Response(null, { status: 404, headers: mediaResponseHeaders });
   const { id } = await params;

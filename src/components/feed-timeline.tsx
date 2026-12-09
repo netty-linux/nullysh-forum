@@ -1,5 +1,6 @@
 "use client";
 
+import { feedTabsLayout, feedTabControl } from "@/lib/feed-tab-styles";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -116,12 +117,12 @@ function FeedViews({ userId, interests, canReadVip, focusPostId, focusCommentId,
   }
   return (
     <section aria-label="Postagens do feed">
-      <div className="mb-3 flex items-center gap-2" role="group" aria-label="Escolher feed">
+      <div className={feedTabsLayout} role="group" aria-label="Escolher feed">
         {tabs.map((tab) => (
           <button
             type="button"
             key={tab.id}
-            className={`${control} aria-pressed:border-transparent aria-pressed:bg-[var(--text-primary)] aria-pressed:text-[var(--surface)]`}
+            className={`${feedTabControl} aria-pressed:border-transparent aria-pressed:bg-[var(--text-primary)] aria-pressed:text-[var(--surface)]`}
             onClick={() => choose(tab.id)}
             aria-pressed={view === tab.id}
           >
